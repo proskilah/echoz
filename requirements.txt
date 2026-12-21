@@ -1,0 +1,8 @@
+ttkbootstrap
+keyboard
+pystray
+Pillow
+pycaw
+comtypes
+psutil
+requests
