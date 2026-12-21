@@ -1,21 +1,9 @@
-# Archivos temporales
 __pycache__/
 *.py[cod]
-*$py.class
-
-# Build
 build/
-*.spec
-
-# Distribución
-dist/*.exe
-
-# IDE
+dist/
+.pytest_cache/
 .vscode/
 .idea/
-
-# Logs
 *.log
-
-# Config local
-.config.json
+shots/
