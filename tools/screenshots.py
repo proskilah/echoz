@@ -64,6 +64,20 @@ def main(out: Path, theme_name="dark"):
     s.data["hotkeys"].update({"focus": "Delete", "media_next": "Ctrl+Right", "media_prev": "Ctrl+Left",
                               "media_play_pause": "Ctrl+Down"})
     s.data["ducking"]["enabled"] = True
+    s.data["hotkeys"]["mic_mute"] = "Ctrl+M"
+    en = os.environ.get("ECHOZ_LANG", "es") == "en"
+    s.data["scenes"] = [
+        {"id": "match", "name": "Match" if en else "Partida", "hotkey": "F9",
+         "volumes": {"valorant": {"volume": 1.0, "muted": False}, "discord": {"volume": 0.8, "muted": False},
+                     "spotify": {"volume": 0.15, "muted": False}}},
+        {"id": "music", "name": "Music" if en else "Música", "hotkey": "F10",
+         "volumes": {"spotify": {"volume": 0.7, "muted": False}, "discord": {"volume": 0.5, "muted": False},
+                     "chrome": {"volume": 0.0, "muted": True}}},
+        {"id": "stream", "name": "Stream", "hotkey": "F11",
+         "volumes": {"valorant": {"volume": 0.6, "muted": False}, "spotify": {"volume": 0.25, "muted": False},
+                     "discord": {"volume": 0.9, "muted": False}, "obs64": {"volume": 1.0, "muted": False}}},
+    ]
+    s.data["auto_enable"] = {"enabled": True, "apps": ["valorant", "cs2"]}
     s.save()
     set_language(s["language"])
     apply_theme(app, s)
@@ -82,7 +96,9 @@ def main(out: Path, theme_name="dark"):
     w.resize(1180, 820)
     w.show()
     pump(app, 2.6)
-    for page in ("mixer", "hotkeys", "ducking", "osd", "settings"):
+    c.apply_scene("match", notify=False)
+    pump(app, 0.4)
+    for page in ("mixer", "scenes", "hotkeys", "ducking", "osd", "settings"):
         w.go(page)
         pump(app, 1.2)
         w.grab().save(str(out / f"{theme_name}_{page}.png"))
@@ -117,19 +133,24 @@ def main(out: Path, theme_name="dark"):
         {"kind": "track", "app": "spotify", "title": "Blinding Lights", "artist": "The Weeknd", "cover": _demo_cover()},
         {"kind": "playback", "app": "spotify", "playing": True, "title": "Blinding Lights", "artist": "The Weeknd", "cover": _demo_cover()},
         {"kind": "playback", "app": "spotify", "playing": False, "title": "Blinding Lights", "artist": "The Weeknd"},
+        {"kind": "mic", "muted": True, "text": tr("osd.mic_off")},
+        {"kind": "scene", "text": "Match" if en else "Partida", "detail": tr("osd.scene_detail", n=3)},
     ]
-    img = QImage(760, 40 + 88 * ((len(samples) + 1) // 2) + 80, QImage.Format.Format_ARGB32)
+    img = QImage(1120, 40 + 88 * ((len(samples) + 1) // 2) + 80, QImage.Format.Format_ARGB32)
     img.fill(QColor("#3a3f4b"))
     p = QPainter(img)
     for i, d in enumerate(samples):
         v = OsdView(d)
         x, y = 20 + (i % 2) * 360, 20 + (i // 2) * 88
-        v.render(p, QPoint(x, y))
+        from PySide6.QtGui import QRegion
+        from PySide6.QtWidgets import QWidget
+        v.render(p, QPoint(x, y), QRegion(), QWidget.RenderFlag.DrawChildren)
     y0 = 30 + 88 * ((len(samples) + 1) // 2)
     x = 20
     for st in [dict(enabled=False, app=None), dict(enabled=True, app=None),
                dict(enabled=True, app="spotify", volume=0.45), dict(enabled=True, app="discord", volume=0.8, muted=True),
-               dict(enabled=True, app="spotify", volume=0.7, focus=True)]:
+               dict(enabled=True, app="spotify", volume=0.7, focus=True),
+               dict(enabled=True, app="spotify", volume=0.45, mic_muted=True)]:
         for size in (16, 24, 32, 48):
             px = render_tray_pixmap(size, name="", accent=pal.accent, **st)
             p.drawPixmap(x, y0 + (48 - size), px)

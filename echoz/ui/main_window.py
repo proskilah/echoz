@@ -19,10 +19,11 @@ from echoz.ui.pages.display import DisplayPage
 from echoz.ui.pages.ducking import DuckingPage
 from echoz.ui.pages.hotkeys import HotkeysPage
 from echoz.ui.pages.mixer import MixerPage
+from echoz.ui.pages.scenes import ScenesPage
 from echoz.ui.pages.settings import SettingsPage
 from echoz.ui.widgets import label
 
-PAGES = [("mixer", "mixer"), ("hotkeys", "keyboard"), ("ducking", "ducking"), ("osd", "display"), ("settings", "settings")]
+PAGES = [("mixer", "mixer"), ("scenes", "layers"), ("hotkeys", "keyboard"), ("ducking", "ducking"), ("osd", "display"), ("settings", "settings")]
 METER_PAGES = {"mixer", "ducking"}
 
 
@@ -107,6 +108,7 @@ class MainWindow(QMainWindow):
         self.stack = QStackedWidget()
         self.pages = {
             "mixer": MixerPage(self.c, self.capture),
+            "scenes": ScenesPage(self.c, self.capture),
             "hotkeys": HotkeysPage(self.c, self.capture),
             "ducking": DuckingPage(self.c),
             "osd": DisplayPage(self.c, self.osd_window),
@@ -191,7 +193,7 @@ class MainWindow(QMainWindow):
 
     # -- eventos -------------------------------------------------------------------
     def _settings_changed(self, what: str):
-        if what in ("theme", "accent", "sync_accent", "language"):
+        if what in ("theme", "accent", "sync_accent", "language", "all"):
             set_language(self.c.settings["language"])
             apply_theme(QApplication.instance(), self.c.settings)
             QTimer.singleShot(0, self.build)

@@ -54,7 +54,18 @@ def paint_osd(p: QPainter, rect: QRectF, data: dict, scale: float = 1.0) -> None
 
     app = data.get("app")
     cover = _cover_image(data)
-    if cover is not None:
+    if kind in ("mic", "scene"):
+        muted = kind == "mic" and data.get("muted")
+        circle = QColor(pal.danger if muted else pal.accent)
+        circle.setAlphaF(0.20)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(circle)
+        p.drawEllipse(icon_rect)
+        glyph = "layers" if kind == "scene" else ("mic_off" if muted else "mic")
+        g = icon_sz * 0.56
+        p.drawPixmap(QRectF(icon_rect.center().x() - g / 2, icon_rect.center().y() - g / 2, g, g).toRect(),
+                     icons.pixmap(glyph, pal.danger if muted else pal.accent, int(g), 2.0))
+    elif cover is not None:
         # Portada del álbum con esquinas redondeadas + icono pequeño de la app
         clip = QPainterPath()
         clip.addRoundedRect(icon_rect, 8 * s, 8 * s)
@@ -77,7 +88,7 @@ def paint_osd(p: QPainter, rect: QRectF, data: dict, scale: float = 1.0) -> None
 
     tx = icon_rect.right() + 12 * s
     right_w = 56 * s
-    text_w = rect.right() - pad - tx - (right_w if kind in ("volume", "state", "playback") else 0)
+    text_w = rect.right() - pad - tx - (right_w if kind in ("volume", "state", "playback", "mic") else 0)
     title_f = theme.ui_font(10.5 * s, QFont.Weight.DemiBold)
     small_f = theme.ui_font(8.8 * s)
     big_f = theme.ui_font(17 * s, QFont.Weight.Bold)
@@ -130,6 +141,22 @@ def paint_osd(p: QPainter, rect: QRectF, data: dict, scale: float = 1.0) -> None
         p.setFont(theme.ui_font(8.5 * s, QFont.Weight.Bold))
         p.setPen(col)
         p.drawText(pill, Qt.AlignmentFlag.AlignCenter, "ON" if on else "OFF")
+    elif kind == "mic":
+        muted = bool(data.get("muted"))
+        draw_text(data.get("text", ""), title_f, pal.text, rect.y(), rect.height())
+        col = QColor(pal.danger if muted else pal.success)
+        pill = QRectF(rect.right() - pad - 46 * s, cy - 11 * s, 46 * s, 22 * s)
+        bgc = QColor(col)
+        bgc.setAlphaF(0.18)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(bgc)
+        p.drawRoundedRect(pill, pill.height() / 2, pill.height() / 2)
+        p.setFont(theme.ui_font(8.5 * s, QFont.Weight.Bold))
+        p.setPen(col)
+        p.drawText(pill, Qt.AlignmentFlag.AlignCenter, "OFF" if muted else "ON")
+    elif kind == "scene":
+        draw_text(data.get("text", ""), title_f, pal.text, cy - 21 * s, 20 * s)
+        draw_text(data.get("detail", ""), small_f, pal.text2, cy + 1 * s, 18 * s)
     elif kind == "track":
         draw_text(data.get("title", ""), title_f, pal.text, cy - 21 * s, 20 * s)
         draw_text(data.get("artist", "") or data.get("name", ""), small_f, pal.text2, cy + 1 * s, 18 * s)

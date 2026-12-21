@@ -177,6 +177,11 @@ class AppCard(QFrame):
             m.addAction(icons.icon("pin_off", size=16), tr("mixer.unpin"), lambda: self.c.unpin_app(self.app_id))
         elif self.app_id != SYSTEM_ID:
             m.addAction(icons.icon("pin", size=16), tr("mixer.pin"), lambda: self.c.pin_app(self.app_id))
+        if self.app_id != SYSTEM_ID:
+            auto = m.addAction(icons.icon("bolt", size=16), tr("mixer.auto_enable"))
+            auto.setCheckable(True)
+            auto.setChecked(self.c.auto_enable_has(self.app_id))
+            auto.toggled.connect(lambda on: self.c.set_auto_enable_app(self.app_id, on))
         m.addSeparator()
         m.addAction(icons.icon("image", size=16), tr("mixer.change_icon"), self._choose_icon)
         reset = m.addAction(icons.icon("reset", size=16), tr("mixer.reset_icon"), self._reset_icon)

@@ -61,6 +61,23 @@ def test_audio_backend_does_not_crash():
     b.close()
 
 
+def test_microphone_mute_roundtrip():
+    from echoz.core.audio import WindowsAudioBackend
+    b = WindowsAudioBackend()
+    try:
+        st = b.get_mic_mute()
+        assert st in (True, False, None)          # None: el equipo no tiene micrófono (CI)
+        if st is not None:
+            assert b.set_mic_mute(not st)
+            assert b.get_mic_mute() is (not st)
+            b.set_mic_mute(st)
+            assert b.get_mic_mute() is st
+        else:
+            assert b.set_mic_mute(True) is False
+    finally:
+        b.close()
+
+
 def test_hotkey_hook_receives_and_blocks_keys():
     from PySide6.QtWidgets import QApplication
     QApplication.instance() or QApplication([])

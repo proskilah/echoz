@@ -59,6 +59,13 @@ class AudioBackend:
     def app_ids(self) -> list[str]:
         raise NotImplementedError
 
+    # Micrófono (dispositivo de grabación predeterminado). None = no hay micrófono.
+    def get_mic_mute(self) -> bool | None:
+        return None
+
+    def set_mic_mute(self, muted: bool) -> bool:
+        return False
+
     def close(self) -> None:
         pass
 
@@ -266,6 +273,50 @@ class WindowsAudioBackend(AudioBackend):
             out[app_id] = best
         return out
 
+    def _mic_endpoints(self) -> list:
+        """Volumen de los micrófonos predeterminados (normal y de comunicaciones).
+
+        Con Sonar / Discord / Teams pueden ser dispositivos distintos: se silencian ambos.
+        """
+        from pycaw.constants import EDataFlow, ERole
+        from pycaw.pycaw import IAudioEndpointVolume
+
+        out, seen = [], set()
+        for role in (ERole.eConsole, ERole.eCommunications):
+            try:
+                dev = self._enum.GetDefaultAudioEndpoint(EDataFlow.eCapture.value, role.value)
+                dev_id = dev.GetId()
+            except Exception:
+                continue          # no hay micrófono
+            if dev_id in seen:
+                continue
+            seen.add(dev_id)
+            try:
+                iface = dev.Activate(IAudioEndpointVolume._iid_, self._comtypes.CLSCTX_ALL, None)
+                out.append(iface.QueryInterface(IAudioEndpointVolume))
+            except Exception:
+                log.debug("No se pudo abrir el micrófono", exc_info=True)
+        return out
+
+    def get_mic_mute(self):
+        states = []
+        for ep in self._mic_endpoints():
+            try:
+                states.append(bool(ep.GetMute()))
+            except Exception:
+                continue
+        return all(states) if states else None
+
+    def set_mic_mute(self, muted: bool) -> bool:
+        ok = False
+        for ep in self._mic_endpoints():
+            try:
+                ep.SetMute(1 if muted else 0, None)
+                ok = True
+            except Exception:
+                continue
+        return ok
+
     def close(self) -> None:
         self._sessions.clear()
         self._managers.clear()
@@ -292,6 +343,7 @@ class FakeAudioBackend(AudioBackend):
         self._apps = {a[0]: AppAudio(a[0], a[1], None, a[2], False, True, list(a[3])) for a in apps}
         self._t0 = time.monotonic()
         self.calls: list[tuple] = []
+        self.mic_muted: bool | None = False   # None = sin micrófono
 
     def refresh(self):
         return [AppAudio(**vars(a)) for a in self._apps.values()]
@@ -316,6 +368,23 @@ class FakeAudioBackend(AudioBackend):
         if a:
             a.muted = muted
         return a is not None
+
+    def get_mic_mute(self):
+        return self.mic_muted
+
+    def set_mic_mute(self, muted):
+        self.calls.append(("set_mic_mute", muted))
+        if self.mic_muted is None:
+            return False
+        self.mic_muted = bool(muted)
+        return True
+
+    def add_app(self, app_id, name, volume=1.0):
+        """Simula que se abre una app (tests)."""
+        self._apps[app_id] = AppAudio(app_id, name, None, volume, False, True, ["Speakers (Realtek)"])
+
+    def remove_app(self, app_id):
+        self._apps.pop(app_id, None)
 
     def peaks(self, app_ids=None):
         t = time.monotonic() - self._t0

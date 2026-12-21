@@ -35,6 +35,9 @@ output, not just the default one.
 | | |
 |---|---|
 | **Mixer** | Volume, mute and a live level meter for every app, with its real icon. |
+| **Scenes** | Save every app's volume as a scene ("Match", "Music", "Stream") and switch them all with one key. Apps that open later get their volume too. |
+| **Microphone mute** | One hotkey mutes your mic system-wide — works even with Echoz paused. The tray icon shows a red badge while it's muted. |
+| **Auto-enable with games** | Echoz turns on when your game starts playing audio and pauses when it closes. |
 | **Global hotkeys** | Enable/pause, pick an app, volume up/down, next/previous app, mute, focus mode and media keys. Supports combos (`Ctrl+Shift+S`…). |
 | **Focus mode** | Mutes everything except the app you're controlling — and only un-mutes what it muted. |
 | **Media control** | Play/pause, next and previous sent straight to the app you choose (e.g. Spotify), even when it isn't focused. Optional on-screen notifications for song changes (with album art) and play/pause. |
@@ -44,6 +47,9 @@ output, not just the default one.
 | **On-screen display** | Windows 11-style overlay on the game's monitor. Never steals focus. |
 | **Tray icon** | Shows the app you control with a ring that reflects its volume. |
 | **Auto-update** | Checks GitHub for new versions and updates itself. Your settings are kept. |
+| **Backup** | Export and import all your hotkeys, apps, scenes and settings in one file. |
+
+![Scenes](docs/scenes.png)
 
 ![Ducking](docs/ducking.png)
 
