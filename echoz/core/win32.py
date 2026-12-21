@@ -116,3 +116,119 @@ def set_app_user_model_id(app_id: str) -> None:
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(app_id)
         except Exception:
             pass
+
+
+def exe_icon_rgba(exe_path: str, size: int = 256) -> tuple[int, int, bytes] | None:
+    """Icono de un .exe al tamaño pedido como (ancho, alto, bytes BGRA con alfa directo).
+
+    Usa PrivateExtractIconsW, que devuelve la imagen de 256 px real si el .exe la
+    incluye (QFileIconProvider a menudo solo da 32 px).
+    """
+    if not IS_WINDOWS or not exe_path:
+        return None
+    gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
+    u32 = ctypes.WinDLL("user32", use_last_error=True)
+
+    class ICONINFO(ctypes.Structure):
+        _fields_ = [("fIcon", wintypes.BOOL), ("xHotspot", wintypes.DWORD), ("yHotspot", wintypes.DWORD),
+                    ("hbmMask", wintypes.HBITMAP), ("hbmColor", wintypes.HBITMAP)]
+
+    class BITMAPINFOHEADER(ctypes.Structure):
+        _fields_ = [("biSize", wintypes.DWORD), ("biWidth", wintypes.LONG), ("biHeight", wintypes.LONG),
+                    ("biPlanes", wintypes.WORD), ("biBitCount", wintypes.WORD), ("biCompression", wintypes.DWORD),
+                    ("biSizeImage", wintypes.DWORD), ("biXPelsPerMeter", wintypes.LONG),
+                    ("biYPelsPerMeter", wintypes.LONG), ("biClrUsed", wintypes.DWORD), ("biClrImportant", wintypes.DWORD)]
+
+    class BITMAP(ctypes.Structure):
+        _fields_ = [("bmType", wintypes.LONG), ("bmWidth", wintypes.LONG), ("bmHeight", wintypes.LONG),
+                    ("bmWidthBytes", wintypes.LONG), ("bmPlanes", wintypes.WORD), ("bmBitsPixel", wintypes.WORD),
+                    ("bmBits", ctypes.c_void_p)]
+
+    u32.PrivateExtractIconsW.argtypes = (wintypes.LPCWSTR, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                                         ctypes.POINTER(wintypes.HICON), ctypes.POINTER(wintypes.UINT),
+                                         wintypes.UINT, wintypes.UINT)
+    u32.PrivateExtractIconsW.restype = wintypes.UINT
+    u32.GetIconInfo.argtypes = (wintypes.HICON, ctypes.POINTER(ICONINFO))
+    u32.DestroyIcon.argtypes = (wintypes.HICON,)
+    u32.GetDC.restype = wintypes.HDC
+    u32.ReleaseDC.argtypes = (wintypes.HWND, wintypes.HDC)
+    gdi32.GetObjectW.argtypes = (wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p)
+    gdi32.GetDIBits.argtypes = (wintypes.HDC, wintypes.HBITMAP, wintypes.UINT, wintypes.UINT, ctypes.c_void_p,
+                                ctypes.c_void_p, wintypes.UINT)
+    gdi32.DeleteObject.argtypes = (wintypes.HANDLE,)
+
+    hicon = wintypes.HICON()
+    icon_id = wintypes.UINT()
+    try:
+        n = u32.PrivateExtractIconsW(exe_path, 0, size, size, ctypes.byref(hicon), ctypes.byref(icon_id), 1, 0)
+    except Exception:
+        return None
+    if n == 0 or n == 0xFFFFFFFF or not hicon:
+        return None
+    info = ICONINFO()
+    hdc = None
+    try:
+        if not u32.GetIconInfo(hicon, ctypes.byref(info)) or not info.hbmColor:
+            return None
+        bm = BITMAP()
+        gdi32.GetObjectW(info.hbmColor, ctypes.sizeof(BITMAP), ctypes.byref(bm))
+        w, h = bm.bmWidth, bm.bmHeight
+        bih = BITMAPINFOHEADER(biSize=ctypes.sizeof(BITMAPINFOHEADER), biWidth=w, biHeight=-h, biPlanes=1,
+                               biBitCount=32, biCompression=0)
+        buf = ctypes.create_string_buffer(w * h * 4)
+        hdc = u32.GetDC(None)
+        if not gdi32.GetDIBits(hdc, info.hbmColor, 0, h, buf, ctypes.byref(bih), 0):
+            return None
+        data = bytearray(buf.raw)
+        # Iconos antiguos sin canal alfa: usar la máscara
+        if not any(data[3::4]) and info.hbmMask:
+            mbuf = ctypes.create_string_buffer(w * h * 4)
+            mbih = BITMAPINFOHEADER(biSize=ctypes.sizeof(BITMAPINFOHEADER), biWidth=w, biHeight=-h, biPlanes=1,
+                                    biBitCount=32, biCompression=0)
+            if gdi32.GetDIBits(hdc, info.hbmMask, 0, h, mbuf, ctypes.byref(mbih), 0):
+                mask = mbuf.raw
+                for i in range(0, len(data), 4):
+                    data[i + 3] = 0 if mask[i] else 255
+        return w, h, bytes(data)
+    except Exception:
+        log.debug("exe_icon_rgba falló para %s", exe_path, exc_info=True)
+        return None
+    finally:
+        if hdc:
+            u32.ReleaseDC(None, hdc)
+        if info.hbmColor:
+            gdi32.DeleteObject(info.hbmColor)
+        if info.hbmMask:
+            gdi32.DeleteObject(info.hbmMask)
+        u32.DestroyIcon(hicon)
+
+
+def foreground_monitor_name() -> str | None:
+    """Nombre del monitor de la ventana activa (normalmente el juego).
+
+    Es el mismo texto que devuelve QScreen.name() en Windows (p. ej. DISPLAY2).
+    """
+    if not IS_WINDOWS:
+        return None
+    try:
+        class MONITORINFOEXW(ctypes.Structure):
+            _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT), ("rcWork", wintypes.RECT),
+                        ("dwFlags", wintypes.DWORD), ("szDevice", wintypes.WCHAR * 32)]
+
+        user32.GetForegroundWindow.restype = wintypes.HWND
+        user32.MonitorFromWindow.argtypes = (wintypes.HWND, wintypes.DWORD)
+        user32.MonitorFromWindow.restype = wintypes.HMONITOR
+        user32.GetMonitorInfoW.argtypes = (wintypes.HMONITOR, ctypes.c_void_p)
+        hwnd = user32.GetForegroundWindow()
+        if not hwnd:
+            return None
+        mon = user32.MonitorFromWindow(hwnd, 2)  # MONITOR_DEFAULTTONEAREST
+        if not mon:
+            return None
+        mi = MONITORINFOEXW()
+        mi.cbSize = ctypes.sizeof(MONITORINFOEXW)
+        if not user32.GetMonitorInfoW(mon, ctypes.byref(mi)):
+            return None
+        return mi.szDevice
+    except Exception:
+        return None

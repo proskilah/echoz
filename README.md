@@ -29,7 +29,9 @@ Echoz busca las apps en todas tus salidas de audio, no solo en la predeterminada
 | **Mezclador** | Volumen, silencio y medidor de nivel en vivo de cada app, con su icono real. |
 | **Atajos globales** | Activar/pausar, elegir app, subir/bajar volumen, siguiente/anterior app, silenciar, modo focus y control multimedia. Admite combinaciones (`Ctrl+Shift+S`…). |
 | **Modo focus** | Silencia todo excepto la app que controlas, y al salir devuelve el sonido solo a las que silenció. |
-| **Multimedia** | Siguiente/anterior/pausa dirigidos a la app que elijas (p. ej. Spotify) aunque no tenga el foco. Muestra la canción en pantalla. |
+| **Multimedia** | Siguiente/anterior/pausa dirigidos a la app que elijas (p. ej. Spotify) aunque no tenga el foco. Avisa al cambiar de canción (con portada) y al pausar o reanudar; cada aviso es opcional. |
+| **Historial** | Recuerda cada app que ha sonado: configura CS2 sin tenerlo abierto. |
+| **Iconos** | Icono real del .exe en alta resolución, o búscalo en Google Imágenes y pégalo: se ajusta solo. |
 | **Ducking** | Cuando alguien habla en Discord, Spotify baja solo y vuelve a subir cuando se calla. |
 | **OSD** | Barra flotante sobre el juego al cambiar el volumen, estilo Windows 11. No roba el foco. |
 | **Bandeja** | El icono muestra la app que controlas con un anillo de volumen. |
@@ -38,9 +40,14 @@ Echoz busca las apps en todas tus salidas de audio, no solo en la predeterminada
 
 ![OSD e iconos de bandeja](docs/osd_tray.png)
 
+| Detectadas antes | Selector de icono |
+|---|---|
+| ![](docs/history.png) | ![](docs/icon_picker.png) |
+
 ## Instalación
 
 Descarga **`Echoz.exe`** de [Releases](https://github.com/proskilah/echoz/releases) y ábrelo. No necesita instalación.
+A partir de la 8.1, Echoz se actualiza solo desde la propia app (Ajustes → Actualizaciones).
 
 > Tu configuración de versiones anteriores (`%USERPROFILE%\.echoz\config.json`) se importa sola la primera vez.
 

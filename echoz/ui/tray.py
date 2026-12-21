@@ -100,6 +100,10 @@ class Tray(QSystemTrayIcon):
         if reason in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick):
             self._show_window()
 
+    def force_refresh(self):
+        self._last_key = None
+        self.refresh()
+
     def refresh(self):
         c = self.c
         app = c.selected if c.enabled else None

@@ -42,13 +42,20 @@ ICONS = {
     "sparkles": '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
     "speaker": '<rect x="5" y="3" width="14" height="18" rx="2.5"/><circle cx="12" cy="14" r="3.5"/><path d="M12 7h.01"/>',
     "image": '<rect x="3" y="3" width="18" height="18" rx="2.5"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>',
+    "play": '<path d="M7 4.5v15l12.5-7.5z" fill="{c}"/>',
+    "pause": '<rect x="6" y="4.5" width="4" height="15" rx="1.2" fill="{c}"/><rect x="14" y="4.5" width="4" height="15" rx="1.2" fill="{c}"/>',
+    "skip": '<path d="M5 5v14l10-7z" fill="{c}"/><path d="M19 5v14"/>',
+    "history": '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>',
+    "trash": '<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/>',
+    "search": '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    "download": '<path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/>',
     "reset": '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
 }
 
 
 @functools.lru_cache(maxsize=256)
 def _render(name: str, color: str, size: int, stroke: float, dpr: float) -> QPixmap:
-    svg = _S.format(c=color, w=stroke, body=ICONS[name])
+    svg = _S.format(c=color, w=stroke, body=ICONS[name].replace("{c}", color))
     r = QSvgRenderer(QByteArray(svg.encode()))
     px = QPixmap(int(size * dpr), int(size * dpr))
     px.fill(Qt.GlobalColor.transparent)

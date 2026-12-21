@@ -14,6 +14,7 @@ from echoz.config import Settings
 from echoz.core import autostart, keys
 from echoz.core.audio import SYSTEM_ID, AppAudio
 from echoz.core.audio_service import AudioService
+from echoz.core.history import AppHistory
 from echoz.core.hotkeys import HotkeyEntry, HotkeyService
 from echoz.core.media import MediaService
 from echoz.i18n import tr
@@ -33,9 +34,10 @@ class Controller(QObject):
     capture_done = Signal(str)
 
     def __init__(self, settings: Settings, audio: AudioService, hotkeys: HotkeyService,
-                 media: MediaService, parent=None):
+                 media: MediaService, parent=None, history: AppHistory | None = None):
         super().__init__(parent)
         self.settings = settings
+        self.history = history or AppHistory(settings.path.parent / "apps.json").load()
         self.audio = audio
         self.hotkeys = hotkeys
         self.media = media
@@ -55,6 +57,7 @@ class Controller(QObject):
         hotkeys.captured.connect(self._on_captured)
         hotkeys.health.connect(self._on_health)
         media.track.connect(self._on_track)
+        media.playback.connect(self._on_playback)
         media.done.connect(self._on_media_done)
 
         self._capture_timer = QTimer(self)
@@ -67,6 +70,7 @@ class Controller(QObject):
         self.hotkeys.start()
         self.media.start()
         self.audio.set_ducking(self.settings["ducking"])
+        self._update_media_watch()
         autostart.sync(self.settings["start_with_windows"])
         if self.settings["enabled_on_start"]:
             self.set_enabled(True, notify=False)
@@ -85,9 +89,30 @@ class Controller(QObject):
         if a:
             return a.name
         cfg = self.settings.app(app_id)
+        if cfg and cfg.get("name") and cfg["name"] != app_id:
+            return cfg["name"]
+        hist = self.history.name(app_id)
+        if hist:
+            return hist
         if cfg:
             return cfg["name"]
         return app_id[:1].upper() + app_id[1:]
+
+    def app_exe(self, app_id: str | None) -> str | None:
+        a = self.apps.get(app_id) if app_id else None
+        return (a.exe if a and a.exe else None) or (self.history.exe(app_id) if app_id else None)
+
+    def known_ids(self) -> list[str]:
+        """Fijadas + sonando + detectadas antes (sin duplicados)."""
+        out = [a["id"] for a in self.settings["apps"]]
+        for x in list(self.apps) + self.history.ids_by_recency():
+            if x not in out and x != SYSTEM_ID:
+                out.append(x)
+        return out
+
+    def forget_app(self, app_id: str):
+        self.history.forget(app_id)
+        self.apps_changed.emit()
 
     def toggle_key_text(self) -> str:
         return keys.display(self.settings["hotkeys"].get("toggle"))
@@ -126,6 +151,7 @@ class Controller(QObject):
         self.selected = app_id
         self.settings.data["last_app"] = app_id
         self.settings.save()
+        self._update_media_watch()
         if self.focus and app_id:
             self.audio.set_focus(app_id)
         self.rebuild_hotkeys()
@@ -199,10 +225,16 @@ class Controller(QObject):
                 # también el volumen general (lo que justamente queremos evitar).
                 add(hk.get("volume_up"), HotkeyEntry("volume_up", True, repeat=True))
                 add(hk.get("volume_down"), HotkeyEntry("volume_down", True, repeat=True))
-                add(hk.get("mute"), HotkeyEntry("mute", sup))
+                mb = keys.Binding.parse(hk.get("mute"))
+                add(hk.get("mute"), HotkeyEntry("mute", sup or bool(mb and mb.is_media_key)))
                 add(hk.get("focus"), HotkeyEntry("focus", sup))
-            for action in ("next_app", "prev_app", "media_play_pause", "media_next", "media_prev"):
+            for action in ("next_app", "prev_app"):
                 add(hk.get(action), HotkeyEntry(action, sup))
+            for action in ("media_play_pause", "media_next", "media_prev"):
+                b = keys.Binding.parse(hk.get(action))
+                # Si la tecla asignada ya es una tecla multimedia, hay que bloquearla siempre:
+                # si no, Windows la recibe Y Echoz manda otra orden (play+pausa = nada).
+                add(hk.get(action), HotkeyEntry(action, sup or bool(b and b.is_media_key)))
             for a in self.settings["apps"]:
                 if a.get("hotkey"):
                     add(a["hotkey"], HotkeyEntry("app:" + a["id"], sup))
@@ -299,11 +331,14 @@ class Controller(QObject):
             self.audio.set_ducking(self.settings["ducking"])
         if what == "start_with_windows":
             autostart.set_enabled(self.settings["start_with_windows"])
+        if what in ("osd", "media"):
+            self._update_media_watch()
         self.settings_changed.emit(what)
 
     # -- Señales de los servicios ----------------------------------------------
     def _on_apps(self, apps: list):
         self.apps = {a.id: a for a in apps}
+        self.history.observe(apps)
         self.apps_changed.emit()
 
     def _on_volume(self, app_id: str, vol: float, muted: bool, origin: str):
@@ -320,9 +355,25 @@ class Controller(QObject):
             self.osd.emit({"kind": "volume", "app": app_id, "name": self.app_name(app_id),
                            "volume": None, "muted": False, "detail": tr("osd.missing")})
 
-    def _on_track(self, app: str, title: str, artist: str):
+    def _media_target(self) -> str | None:
+        t = self.settings["media"]["target"]
+        return self.selected if t == "auto" else t
+
+    def _update_media_watch(self):
+        o = self.settings["osd"]
+        self.media.watch(bool(o.get("show_track") or o.get("show_playback")), self._media_target())
+
+    def _on_track(self, info: dict):
         if self.settings["osd"]["show_track"]:
-            self.osd.emit({"kind": "track", "app": app.lower(), "title": title, "artist": artist})
+            self.osd.emit({"kind": "track", "app": info.get("app"), "name": self.app_name(info.get("app")),
+                           "title": info.get("title", ""), "artist": info.get("artist", ""),
+                           "cover": info.get("cover")})
+
+    def _on_playback(self, info: dict):
+        if self.settings["osd"].get("show_playback"):
+            self.osd.emit({"kind": "playback", "app": info.get("app"), "name": self.app_name(info.get("app")),
+                           "playing": bool(info.get("playing")), "title": info.get("title", ""),
+                           "artist": info.get("artist", ""), "cover": info.get("cover")})
 
     def _on_media_done(self, action: str, ok: bool):
         if not ok:

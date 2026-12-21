@@ -82,6 +82,7 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(QSize(980, 640))
         self.resize(1180, 780)
         self.capture = CaptureManager(controller, self)
+        self.updates = None
         self.build()
         controller.settings_changed.connect(self._settings_changed)
 
@@ -109,7 +110,7 @@ class MainWindow(QMainWindow):
             "hotkeys": HotkeysPage(self.c, self.capture),
             "ducking": DuckingPage(self.c),
             "osd": DisplayPage(self.c, self.osd_window),
-            "settings": SettingsPage(self.c),
+            "settings": SettingsPage(self.c, self),
         }
         for key, _ in PAGES:
             sc = QScrollArea()
@@ -179,6 +180,11 @@ class MainWindow(QMainWindow):
             ic = dict(PAGES)[k]
             b.setIcon(icons.icon(ic, theme.current().accent if k == key else theme.current().text2, 19))
         self._update_meters()
+
+    def refresh_updates(self):
+        card = getattr(self.pages.get("settings"), "updates_card", None)
+        if card is not None:
+            card.refresh()
 
     def toast(self, text: str):
         self.toast_label.show_text(text)

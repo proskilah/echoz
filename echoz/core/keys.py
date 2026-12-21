@@ -142,6 +142,10 @@ class Binding:
         return " + ".join(parts)
 
     @property
+    def is_media_key(self) -> bool:
+        return self.vk in (VK_MEDIA_NEXT, VK_MEDIA_PREV, VK_MEDIA_STOP, VK_MEDIA_PLAY_PAUSE, VK_VOLUME_MUTE)
+
+    @property
     def is_volume_key(self) -> bool:
         return self.mods == 0 and self.vk in (VK_VOLUME_UP, VK_VOLUME_DOWN)
 
