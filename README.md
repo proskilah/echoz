@@ -9,6 +9,7 @@ Turn Spotify or Discord down without leaving your game, and without touching the
   <a href="https://github.com/proskilah/echoz/releases/latest"><img alt="Download" src="https://img.shields.io/github/v/release/proskilah/echoz?label=download&style=for-the-badge&color=8B5CF6"></a>
   <img alt="Windows 10/11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=for-the-badge&logo=windows">
   <a href="https://github.com/proskilah/echoz/actions/workflows/build.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/proskilah/echoz/build.yml?branch=master&style=for-the-badge"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-22C55E?style=for-the-badge"></a>
 </p>
 
 ---
@@ -106,3 +107,9 @@ legacy/echoz_v7.py   previous Tkinter version, for reference
 ## Support
 
 If Echoz is useful to you, consider giving it a ⭐ — it helps other gamers find it.
+
+Found a bug or have an idea? [Open an issue](https://github.com/proskilah/echoz/issues/new/choose) — see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE) © proskilah

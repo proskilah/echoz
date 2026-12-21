@@ -1,0 +1,38 @@
+name: Bug report
+description: Something in Echoz doesn't work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for taking the time to report a bug! Please fill in as much as you can.
+  - type: input
+    id: version
+    attributes:
+      label: Echoz version
+      description: Shown under the logo in the sidebar, or in Settings → About.
+      placeholder: "8.2.0"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: "Windows 11 23H2"
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Audio setup
+      description: Apps involved (game, Spotify, Discord…) and audio software (SteelSeries Sonar, VB-Cable, headset drivers…).
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Settings → About → "Open data folder", then attach or paste `echoz.log`.
+      render: text
