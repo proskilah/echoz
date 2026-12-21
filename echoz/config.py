@@ -40,7 +40,8 @@ DEFAULTS: dict[str, Any] = {
     "suppress_keys": True,           # bloquear la función original de los atajos
     "volume_step": 5,                # % por pulsación (por debajo de 10 % se usa 2 %)
     "last_app": None,                # última app seleccionada
-    "check_updates": True,           # avisar si hay una versión nueva en GitHub
+    "check_updates": True,           # buscar versiones nuevas en GitHub
+    "auto_update": True,             # descargarlas e instalarlas solas
     "hotkeys": {
         "toggle": "Insert",
         "focus": None,

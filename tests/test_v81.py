@@ -222,3 +222,51 @@ def test_ui_history_section(tmp_path, monkeypatch):
     mixer.hist_search.setText("zzz")
     assert "cs2" not in mixer.cards
     c.shutdown()
+
+
+# -- actualizador -------------------------------------------------------------------
+def test_parse_release_and_script(tmp_path):
+    from pathlib import Path
+    from echoz.core.updates import Updater, build_swap_script
+    rel = {"tag_name": "v99.0.0", "html_url": "https://x", "body": "notas",
+           "assets": [{"name": "Echoz.exe", "browser_download_url": "https://x/Echoz.exe", "size": 1234}]}
+    info = Updater.parse_release(rel)
+    assert info["version"] == "99.0.0" and info["asset_url"].endswith("Echoz.exe") and info["size"] == 1234
+    assert Updater.parse_release({"tag_name": "v1.0"}) is None              # versión antigua
+    assert Updater.parse_release({**rel, "prerelease": True}) is None
+    script = build_swap_script(4242, Path(r"C:\Apps\Echoz.update.exe"), Path(r"C:\Apps\Echoz.exe"), "--updated")
+    assert 'PID eq 4242' in script and 'move /Y "C:\\Apps\\Echoz.update.exe" "C:\\Apps\\Echoz.exe"' in script
+    assert 'start "" "C:\\Apps\\Echoz.exe" --updated' in script
+    assert "timeout" not in script      # timeout falla sin consola; se usa ping
+
+
+def test_updater_without_exe_falls_back_to_manual():
+    app()
+    from echoz.core.updates import Updater
+    u = Updater()
+    errs = []
+    u.failed.connect(errs.append)
+    u.latest = {"version": "99.0.0", "url": "https://x", "asset_url": "https://x/Echoz.exe", "size": 1, "notes": ""}
+    u.download()                          # en desarrollo (no es el .exe compilado)
+    assert errs == ["manual"]
+    assert u.install_and_restart(lambda: None) is False
+
+
+def test_settings_updates_card(tmp_path, monkeypatch):
+    monkeypatch.setenv("ECHOZ_DATA_DIR", str(tmp_path))
+    qa = app()
+    from echoz.core.updates import Updater
+    from echoz.ui.main_window import MainWindow, apply_theme
+    from echoz.ui.osd import OsdWindow
+    c, _ = _controller(tmp_path)
+    apply_theme(qa, c.settings)
+    w = MainWindow(c, OsdWindow(c.settings), qa.quit)
+    w.updates = Updater(w)
+    w.build()
+    card = w.pages["settings"].updates_card
+    assert card.install_btn.isHidden()
+    w.updates.latest = {"version": "99.0.0", "url": "https://x", "asset_url": None, "size": 0, "notes": ""}
+    w.updates.available.emit("99.0.0", "")
+    assert not card.install_btn.isHidden() and "99.0.0" in card.install_btn.text()
+    w.updates.up_to_date.emit()
+    assert card.install_btn.isHidden()

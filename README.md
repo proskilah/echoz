@@ -47,6 +47,7 @@ Echoz busca las apps en todas tus salidas de audio, no solo en la predeterminada
 ## Instalación
 
 Descarga **`Echoz.exe`** de [Releases](https://github.com/proskilah/echoz/releases) y ábrelo. No necesita instalación.
+A partir de la 8.1, Echoz se actualiza solo desde la propia app (Ajustes → Actualizaciones).
 
 > Tu configuración de versiones anteriores (`%USERPROFILE%\.echoz\config.json`) se importa sola la primera vez.
 

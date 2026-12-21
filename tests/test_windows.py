@@ -113,3 +113,31 @@ def test_monitor_name_matches_a_screen():
     if name is None:
         pytest.skip("sin ventana activa en el runner")
     assert name in [s.name() for s in QGuiApplication.screens()] or os.environ.get("QT_QPA_PLATFORM") == "offscreen"
+
+
+def test_update_swap_script_really_replaces_exe(tmp_path):
+    import shutil
+    import subprocess
+    from echoz.core.updates import build_swap_script
+    src = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "System32", "where.exe")
+    new = tmp_path / "Echoz.update.exe"
+    exe = tmp_path / "Echoz.exe"
+    shutil.copy(src, new)
+    exe.write_bytes(b"version vieja")
+    # Un proceso que vive ~2 s hace de "Echoz" que se está cerrando
+    dummy = subprocess.Popen(["ping", "-n", "3", "127.0.0.1"], stdout=subprocess.DEVNULL)
+    script = tmp_path / "swap.cmd"
+    script.write_text(build_swap_script(dummy.pid, new, exe, "/?"), encoding="mbcs")
+    subprocess.Popen(["cmd.exe", "/c", str(script)], creationflags=0x08000000)
+    time.sleep(1.0)
+    assert exe.read_bytes() == b"version vieja"     # todavía espera al cierre
+    dummy.wait()
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline and new.exists():
+        time.sleep(0.3)
+    assert not new.exists()
+    assert exe.read_bytes() == open(src, "rb").read()
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline and script.exists():
+        time.sleep(0.3)
+    assert not script.exists()                       # el script se borra solo

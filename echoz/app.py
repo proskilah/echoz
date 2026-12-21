@@ -68,6 +68,7 @@ def main(argv=None) -> int:
     parser.add_argument("--minimized", action="store_true", help="arrancar en la bandeja")
     parser.add_argument("--debug", action="store_true")
     parser.add_argument("--demo", action="store_true", help="audio simulado (para probar la interfaz)")
+    parser.add_argument("--updated", action="store_true", help="recién actualizado")
     args, _ = parser.parse_known_args(argv)
 
     setup_logging(args.debug)
@@ -131,21 +132,43 @@ def main(argv=None) -> int:
     tray.show()
     provider().changed.connect(lambda _id: (tray.force_refresh(), controller.state_changed.emit()))
 
-    # Aviso de versión nueva
-    from echoz.core.updates import UpdateChecker
-    from PySide6.QtCore import QTimer, QUrl
-    from PySide6.QtGui import QDesktopServices
+    # Actualizaciones automáticas desde GitHub
+    from PySide6.QtCore import QTimer
+    from echoz.core.updates import Updater, can_self_update
     from echoz.i18n import tr
-    updates = UpdateChecker(app)
-    window.updates = updates
+    updater = Updater(app)
+    window.updates = updater
+    state = {"auto": False}
 
-    def on_update(version, url):
-        tray.showMessage(tr("update.title"), tr("update.available", v=version), icons.logo_icon(), 8000)
-        tray.messageClicked.connect(lambda: QDesktopServices.openUrl(QUrl(url)))
-        QTimer.singleShot(0, window.build)   # mostrar el botón de descarga en Ajustes
-    updates.available.connect(on_update)
+    def check_now(auto=False):
+        state["auto"] = auto
+        updater.check()
+
+    def on_available(version, _notes):
+        window.refresh_updates()
+        if state["auto"] and settings["auto_update"] and can_self_update():
+            updater.download()          # se instala solo al terminar
+        else:
+            tray.showMessage(tr("update.title"), tr("update.available", v=version), icons.logo_icon(), 8000)
+
+    def on_ready(version):
+        if state["auto"] and settings["auto_update"]:
+            tray.showMessage(tr("update.title"), tr("update.installing", v=version), icons.logo_icon(), 3000)
+            QTimer.singleShot(3000, lambda: updater.install_and_restart(quit_app, minimized=not window.isVisible()))
+
+    updater.available.connect(on_available)
+    updater.ready.connect(on_ready)
+    window.check_updates_now = lambda: check_now(False)
+
+    periodic = QTimer(app)
+    periodic.setInterval(6 * 3600 * 1000)
+    periodic.timeout.connect(lambda: check_now(True) if settings["check_updates"] else None)
+    periodic.start()
     if settings["check_updates"]:
-        QTimer.singleShot(15_000, updates.check)
+        QTimer.singleShot(15_000, lambda: check_now(True))
+    if args.updated:
+        QTimer.singleShot(1500, lambda: tray.showMessage(tr("update.title"), tr("update.done", v=__version__),
+                                                         icons.logo_icon(), 5000))
 
     def on_new_connection():
         conn = server.nextPendingConnection()

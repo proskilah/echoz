@@ -181,6 +181,11 @@ class MainWindow(QMainWindow):
             b.setIcon(icons.icon(ic, theme.current().accent if k == key else theme.current().text2, 19))
         self._update_meters()
 
+    def refresh_updates(self):
+        card = getattr(self.pages.get("settings"), "updates_card", None)
+        if card is not None:
+            card.refresh()
+
     def toast(self, text: str):
         self.toast_label.show_text(text)
 

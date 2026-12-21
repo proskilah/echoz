@@ -11,7 +11,8 @@
 - **Avisos multimedia** (cada uno opcional): cambio de canción —también cuando termina sola— con la portada
   del álbum, y reproducir/pausar.
 - La barra de volumen aparece en **la pantalla del juego** (o en la principal, a elegir).
-- Aviso cuando hay una versión nueva en GitHub.
+- **Actualizaciones desde la app**: Echoz busca versiones nuevas en GitHub, las descarga y se reinicia solo
+  (opcional; también hay un botón «Buscar ahora» en Ajustes). La configuración se mantiene.
 - Corregido: si asignabas la propia tecla Play/Pausa a «Reproducir/pausar» sin bloquear teclas, Windows y
   Echoz mandaban la orden dos veces y no hacía nada.
 - Tests de integración que se ejecutan en Windows real (hook de teclado, iconos, audio).
