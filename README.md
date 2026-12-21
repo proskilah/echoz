@@ -5,6 +5,8 @@
 <p align="center"><b>Per-app volume control for Windows with global hotkeys — built for gaming.</b><br>
 Turn Spotify or Discord down without leaving your game, and without touching the game's own volume.</p>
 
+<p align="center"><a href="https://proskilah.github.io/echoz/"><b>Website</b></a> · <a href="https://github.com/proskilah/echoz/releases/latest/download/Echoz.exe"><b>Download Echoz.exe</b></a></p>
+
 <p align="center">
   <a href="https://github.com/proskilah/echoz/releases/latest"><img alt="Download" src="https://img.shields.io/github/v/release/proskilah/echoz?label=download&style=for-the-badge&color=8B5CF6"></a>
   <img alt="Windows 10/11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=for-the-badge&logo=windows">
@@ -47,6 +49,7 @@ output, not just the default one.
 | **On-screen display** | Windows 11-style overlay on the game's monitor. Never steals focus. |
 | **Tray icon** | Shows the app you control with a ring that reflects its volume. |
 | **Auto-update** | Checks GitHub for new versions and updates itself. Your settings are kept. |
+| **Smart while typing** | Pressing an app's key in the middle of a chat message still selects it, but doesn't pop up the volume bar. |
 | **Backup** | Export and import all your hotkeys, apps, scenes and settings in one file. |
 
 ![Scenes](docs/scenes.png)

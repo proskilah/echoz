@@ -144,6 +144,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "set.import.confirm": "Se reemplazará tu configuración actual por la del archivo. ¿Continuar?",
         "common.json": "Copia de Echoz",
         "mixer.auto_enable": "Activar Echoz al abrir esta app",
+        "osd.hide_typing": "Ocultar la barra mientras escribes",
+        "osd.hide_typing.d": "Si pulsas la tecla de una app en mitad de un mensaje, la app se selecciona igual pero sin mostrar la barra. Las teclas de moverse en los juegos (W A S D…) no cuentan como escribir.",
     },
     "en": {
         "nav.mixer": "Mixer", "nav.hotkeys": "Hotkeys", "nav.ducking": "Ducking",
@@ -274,6 +276,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "set.import.confirm": "Your current settings will be replaced with the ones in the file. Continue?",
         "common.json": "Echoz backup",
         "mixer.auto_enable": "Enable Echoz when this app opens",
+        "osd.hide_typing": "Hide the bar while you type",
+        "osd.hide_typing.d": "If you press an app's key in the middle of a message, the app is still selected but the bar isn't shown. Game movement keys (W A S D…) don't count as typing.",
     },
 }
 

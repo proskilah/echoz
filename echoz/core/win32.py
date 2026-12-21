@@ -232,3 +232,23 @@ def foreground_monitor_name() -> str | None:
         return mi.szDevice
     except Exception:
         return None
+
+
+def caret_active() -> bool:
+    """True si la ventana activa tiene un cursor de texto (se está escribiendo en algún campo)."""
+    if not IS_WINDOWS:
+        return False
+    try:
+        class GUITHREADINFO(ctypes.Structure):
+            _fields_ = [("cbSize", wintypes.DWORD), ("flags", wintypes.DWORD), ("hwndActive", wintypes.HWND),
+                        ("hwndFocus", wintypes.HWND), ("hwndCapture", wintypes.HWND),
+                        ("hwndMenuOwner", wintypes.HWND), ("hwndMoveSize", wintypes.HWND),
+                        ("hwndCaret", wintypes.HWND), ("rcCaret", wintypes.RECT)]
+
+        gti = GUITHREADINFO()
+        gti.cbSize = ctypes.sizeof(GUITHREADINFO)
+        if not user32.GetGUIThreadInfo(0, ctypes.byref(gti)):
+            return False
+        return bool(gti.hwndCaret) or bool(gti.flags & 0x1)   # GUI_CARETBLINKING
+    except Exception:
+        return False

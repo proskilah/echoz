@@ -78,6 +78,11 @@ def test_microphone_mute_roundtrip():
         b.close()
 
 
+def test_caret_check_does_not_crash():
+    from echoz.core import win32
+    assert win32.caret_active() in (True, False)
+
+
 def test_hotkey_hook_receives_and_blocks_keys():
     from PySide6.QtWidgets import QApplication
     QApplication.instance() or QApplication([])

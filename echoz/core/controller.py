@@ -14,7 +14,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QTimer, Signal
 
 from echoz.config import MAX_SCENES, Settings, sanitize, scene_id
-from echoz.core import autostart, keys
+from echoz.core import autostart, keys, win32
 from echoz.core.audio import SYSTEM_ID, AppAudio
 from echoz.core.audio_service import AudioService
 from echoz.core.history import AppHistory
@@ -569,16 +569,30 @@ class Controller(QObject):
         self._check_auto_enable()
         self.apps_changed.emit()
 
+    def is_typing(self) -> bool:
+        if not self.settings["osd"].get("hide_while_typing", True):
+            return False
+        t = self.hotkeys.typing
+        now = time.monotonic()
+        if t.is_typing(now):
+            return True
+        # El cursor de texto solo se consulta si hubo teclas recientes (es una llamada a Windows)
+        return t.is_typing(now, caret=True) and win32.caret_active()
+
     def _on_volume(self, app_id: str, vol: float, muted: bool, origin: str):
         a = self.apps.get(app_id)
         if a:
             a.volume, a.muted = vol, muted
         self.volume_changed.emit(app_id, vol, muted)
+        if origin == "select" and self.is_typing():
+            return          # se cambió de app escribiendo: sin barra, para no molestar
         if origin in ("hotkey", "select"):
             self.osd.emit({"kind": "volume", "app": app_id, "name": self.app_name(app_id),
                            "volume": vol, "muted": muted})
 
     def _on_missing(self, app_id: str, origin: str):
+        if origin == "select" and self.is_typing():
+            return
         if origin in ("hotkey", "select"):
             self.osd.emit({"kind": "volume", "app": app_id, "name": self.app_name(app_id),
                            "volume": None, "muted": False, "detail": tr("osd.missing")})

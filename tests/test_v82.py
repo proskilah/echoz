@@ -242,3 +242,62 @@ def test_scenes_page_builds(ctx):
     c.apply_scene(sc["id"], notify=False)
     QApplication.processEvents()
     assert page.list_box.itemAt(0).widget().objectName() == "cardSelected"
+
+
+# -- escribir sin que salga la barra ----------------------------------------------------------
+def test_typing_detector_heuristics():
+    from echoz.core.typing_detect import TypingDetector
+    t = TypingDetector()
+    now = 100.0
+    for i, ch in enumerate("hola"):
+        t.key(ord(ch.upper()), True, 0, now + i * 0.1)
+        t.key(ord(ch.upper()), False, 0, now + i * 0.1 + 0.05)
+    assert t.is_typing(now + 0.5)
+    assert not t.is_typing(now + 3.0)                   # dejó de escribir
+
+    g = TypingDetector()                                # moverse en un juego no es escribir
+    for i, ch in enumerate("WASDWDSAWD"):
+        g.key(ord(ch), True, 0, now + i * 0.08)
+        g.key(ord(ch), False, 0, now + i * 0.08 + 0.04)
+    assert not g.is_typing(now + 0.9)
+
+    h = TypingDetector()                                # mantener una tecla (autorrepetición) tampoco
+    for i in range(20):
+        h.key(ord("K"), True, 0, now + i * 0.03)
+    assert not h.is_typing(now + 0.7)
+
+    c = TypingDetector()                                # atajos con Ctrl no cuentan
+    for i, ch in enumerate("HOLA"):
+        c.key(ord(ch), True, keys.MOD_CTRL, now + i * 0.1)
+    assert not c.is_typing(now + 0.5)
+
+    k = TypingDetector()                                # con cursor de texto basta con menos
+    k.key(ord("O"), True, 0, now)
+    k.key(ord("S"), True, 0, now + 0.1)
+    assert not k.is_typing(now + 0.2) and k.is_typing(now + 0.2, caret=True)
+
+
+def test_app_key_while_typing_selects_without_bar(ctx):
+    c, hk, backend, osd, pump = ctx
+    c.settings.pin_app("spotify", "Spotify")["hotkey"] = "S"
+    c.settings.pin_app("discord", "Discord")["hotkey"] = "D"
+    c.rebuild_hotkeys()
+    c.set_enabled(True, notify=False)
+    osd.clear()
+    for ch in "HOLA ":                               # escribiendo en un chat...
+        press(hk, ord(ch))
+    press(hk, ord("S"))                              # ... y una palabra con S
+    pump()
+    assert c.selected == "spotify"                   # cambia de app igual
+    assert not [o for o in osd if o["kind"] == "volume"]
+    time.sleep(1.6)                                  # ya no escribe: la tecla sola sí avisa
+    press(hk, ord("D"))
+    pump()
+    assert c.selected == "discord" and osd[-1]["kind"] == "volume"
+    # Con la opción desactivada siempre se muestra
+    c.update("osd", "hide_while_typing", False)
+    for ch in "HOLA ":
+        press(hk, ord(ch))
+    press(hk, ord("S"))
+    pump()
+    assert osd[-1]["kind"] == "volume" and osd[-1]["app"] == "spotify"

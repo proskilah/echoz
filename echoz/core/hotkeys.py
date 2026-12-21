@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from PySide6.QtCore import QObject, Signal
 
 from echoz.core import keys, win32
+from echoz.core.typing_detect import TypingDetector
 
 log = logging.getLogger(__name__)
 
@@ -52,6 +53,7 @@ class HotkeyService(QObject):
         self._down: set[int] = set()
         self._suppressed: set[int] = set()
         self.last_event = 0.0
+        self.typing = TypingDetector()
 
     # Interfaz común ----------------------------------------------------------
     def set_table(self, table: dict[keys.Binding, HotkeyEntry]) -> None:
@@ -81,6 +83,7 @@ class HotkeyService(QObject):
         self.last_event = time.monotonic()
         if vk in keys.MODIFIER_VKS:
             return False
+        self.typing.key(vk, down, mods, self.last_event)
         if not down:
             self._down.discard(vk)
             if vk in self._suppressed:

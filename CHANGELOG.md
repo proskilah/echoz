@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.3.0
+- **Hide the volume bar while typing** (on by default, Display page): if you press an app's key in the middle of a
+  message, Echoz still switches to that app but doesn't show the bar. Typing is told apart from game movement
+  (W A S D, space…), key repeat and Ctrl/Alt shortcuts; a text cursor in the active window makes detection faster.
+- New project website: https://proskilah.github.io/echoz/
+
 ## 8.2.0
 - **Scenes**: save the current volume of every app as a named scene and apply it with a hotkey, from the tray
   or from the new *Scenes* page. Apps that are closed when you apply a scene get their volume as soon as they open

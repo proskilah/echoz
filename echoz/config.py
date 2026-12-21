@@ -81,6 +81,7 @@ DEFAULTS: dict[str, Any] = {
         "screen": "active",          # active (pantalla del juego) | primary
         "show_state": True,          # avisar al activar/pausar el control
         "show_mic": True,            # avisar al silenciar / activar el micrófono
+        "hide_while_typing": True,   # no mostrar la barra al elegir app con una tecla mientras se escribe
     },
     "ducking": {
         "enabled": False,
