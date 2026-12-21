@@ -208,9 +208,11 @@ class UpdatesCard(Card):
         self.check_btn.setEnabled(u is not None)
 
     def _check(self):
-        if self.updater is not None:
-            fn = getattr(self.window_, "check_updates_now", None)
-            (fn or self.updater.check)()
+        if self.updater is None:
+            return
+        self.status.setText(tr("update.checking"))
+        fn = getattr(self.window_, "check_updates_now", None)
+        (fn or self.updater.check)()
 
     def _install(self):
         from echoz.core.updates import can_self_update

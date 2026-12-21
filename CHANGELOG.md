@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.3.1
+- Fixed: the **Check now** button in Settings → Updates did nothing (since 8.1). The updater was attached to the
+  window after the Settings page had been built, so the button stayed disabled. Automatic update checks were not
+  affected.
+
 ## 8.3.0
 - **Hide the volume bar while typing** (on by default, Display page): if you press an app's key in the middle of a
   message, Echoz still switches to that app but doesn't show the bar. Typing is told apart from game movement
