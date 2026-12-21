@@ -22,7 +22,7 @@ from echoz.core.audio_service import AudioService  # noqa: E402
 from echoz.core.controller import Controller  # noqa: E402
 from echoz.core.hotkeys import HotkeyService  # noqa: E402
 from echoz.core.media import MediaService  # noqa: E402
-from echoz.i18n import set_language  # noqa: E402
+from echoz.i18n import set_language, tr  # noqa: E402
 from echoz.ui import theme  # noqa: E402
 from echoz.ui.main_window import MainWindow, apply_theme  # noqa: E402
 from echoz.ui.osd import OsdView, OsdWindow  # noqa: E402
@@ -57,6 +57,7 @@ def main(out: Path, theme_name="dark"):
     app = QApplication.instance() or QApplication([])
     s = Settings().load()
     s.data["theme"] = theme_name
+    s.data["language"] = os.environ.get("ECHOZ_LANG", "es")
     s.pin_app("spotify", "Spotify")["hotkey"] = "S"
     s.pin_app("discord", "Discord")["hotkey"] = "D"
     s.pin_app("valorant", "VALORANT")
@@ -111,8 +112,8 @@ def main(out: Path, theme_name="dark"):
         {"kind": "volume", "app": "spotify", "name": "Spotify", "volume": 0.45, "muted": False},
         {"kind": "volume", "app": "discord", "name": "Discord", "volume": 0.8, "muted": True},
         {"kind": "volume", "app": "obs64", "name": "OBS", "volume": None},
-        {"kind": "state", "on": True, "text": "Control activado", "app": "spotify", "detail": "Spotify"},
-        {"kind": "state", "on": False, "text": "Control en pausa"},
+        {"kind": "state", "on": True, "text": tr("osd.enabled"), "app": "spotify", "detail": "Spotify"},
+        {"kind": "state", "on": False, "text": tr("osd.disabled")},
         {"kind": "track", "app": "spotify", "title": "Blinding Lights", "artist": "The Weeknd", "cover": _demo_cover()},
         {"kind": "playback", "app": "spotify", "playing": True, "title": "Blinding Lights", "artist": "The Weeknd", "cover": _demo_cover()},
         {"kind": "playback", "app": "spotify", "playing": False, "title": "Blinding Lights", "artist": "The Weeknd"},

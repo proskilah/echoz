@@ -1,95 +1,108 @@
 <p align="center"><img src="docs/logo.png" width="96" alt="Echoz"></p>
 
 <h1 align="center">Echoz</h1>
-<p align="center"><b>Volumen por aplicación con atajos globales, pensado para jugar.</b><br>
-Baja Spotify o Discord sin salir del juego y sin tocar el volumen del juego.</p>
+
+<p align="center"><b>Per-app volume control for Windows with global hotkeys — built for gaming.</b><br>
+Turn Spotify or Discord down without leaving your game, and without touching the game's own volume.</p>
+
+<p align="center">
+  <a href="https://github.com/proskilah/echoz/releases/latest"><img alt="Download" src="https://img.shields.io/github/v/release/proskilah/echoz?label=download&style=for-the-badge&color=8B5CF6"></a>
+  <img alt="Windows 10/11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=for-the-badge&logo=windows">
+  <a href="https://github.com/proskilah/echoz/actions/workflows/build.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/proskilah/echoz/build.yml?branch=master&style=for-the-badge"></a>
+</p>
 
 ---
 
-## ¿Para qué sirve?
+## Why Echoz?
 
-Estás en partida y la música está demasiado alta, o tus amigos de Discord se oyen demasiado. Bajar el volumen
-general no sirve (también bajas el juego) y salir del juego para abrir el mezclador de Windows es un rollo.
+You're mid-match and the music is too loud, or your friends on Discord are drowning out the footsteps. Lowering the
+system volume doesn't help (the game gets quieter too), and alt-tabbing to the Windows mixer gets you killed.
 
-Con Echoz:
+With Echoz:
 
-1. Pulsas **Insert** para activar el control.
-2. Pulsas la tecla de una app (por ejemplo **S** para Spotify) para elegirla.
-3. Las teclas **Vol + / Vol −** de tu teclado o de tus auriculares cambian **solo el volumen de esa app**.
+1. Press **Insert** to turn control on.
+2. Press an app's key (for example **S** for Spotify) to select it.
+3. Your keyboard's or headset's **Vol + / Vol −** keys now change **only that app's volume**.
 
-Funciona con **SteelSeries Sonar** y cualquier configuración con varias salidas (VB-Cable, Voicemeeter…):
-Echoz busca las apps en todas tus salidas de audio, no solo en la predeterminada.
+Works with **SteelSeries Sonar** and any multi-output setup (VB-Cable, Voicemeeter…): Echoz finds apps on every audio
+output, not just the default one.
 
-![Mezclador](docs/mixer.png)
+![Mixer](docs/mixer.png)
 
-## Funciones
+## Features
 
 | | |
 |---|---|
-| **Mezclador** | Volumen, silencio y medidor de nivel en vivo de cada app, con su icono real. |
-| **Atajos globales** | Activar/pausar, elegir app, subir/bajar volumen, siguiente/anterior app, silenciar, modo focus y control multimedia. Admite combinaciones (`Ctrl+Shift+S`…). |
-| **Modo focus** | Silencia todo excepto la app que controlas, y al salir devuelve el sonido solo a las que silenció. |
-| **Multimedia** | Siguiente/anterior/pausa dirigidos a la app que elijas (p. ej. Spotify) aunque no tenga el foco. Avisa al cambiar de canción (con portada) y al pausar o reanudar; cada aviso es opcional. |
-| **Historial** | Recuerda cada app que ha sonado: configura CS2 sin tenerlo abierto. |
-| **Iconos** | Icono real del .exe en alta resolución, o búscalo en Google Imágenes y pégalo: se ajusta solo. |
-| **Ducking** | Cuando alguien habla en Discord, Spotify baja solo y vuelve a subir cuando se calla. |
-| **OSD** | Barra flotante sobre el juego al cambiar el volumen, estilo Windows 11. No roba el foco. |
-| **Bandeja** | El icono muestra la app que controlas con un anillo de volumen. |
+| **Mixer** | Volume, mute and a live level meter for every app, with its real icon. |
+| **Global hotkeys** | Enable/pause, pick an app, volume up/down, next/previous app, mute, focus mode and media keys. Supports combos (`Ctrl+Shift+S`…). |
+| **Focus mode** | Mutes everything except the app you're controlling — and only un-mutes what it muted. |
+| **Media control** | Play/pause, next and previous sent straight to the app you choose (e.g. Spotify), even when it isn't focused. Optional on-screen notifications for song changes (with album art) and play/pause. |
+| **App history** | Remembers every app that has played audio, so you can set up CS2 before launching it. |
+| **Icons** | Real high-resolution icon from each `.exe`, or search Google Images and paste — it's resized automatically. |
+| **Ducking** | When someone talks on Discord, Spotify lowers itself and comes back when they stop. |
+| **On-screen display** | Windows 11-style overlay on the game's monitor. Never steals focus. |
+| **Tray icon** | Shows the app you control with a ring that reflects its volume. |
+| **Auto-update** | Checks GitHub for new versions and updates itself. Your settings are kept. |
 
 ![Ducking](docs/ducking.png)
 
-![OSD e iconos de bandeja](docs/osd_tray.png)
+![On-screen display and tray icons](docs/osd_tray.png)
 
-| Detectadas antes | Selector de icono |
+| Seen before | Icon picker |
 |---|---|
 | ![](docs/history.png) | ![](docs/icon_picker.png) |
 
-## Instalación
+## Install
 
-Descarga **`Echoz.exe`** de [Releases](https://github.com/proskilah/echoz/releases) y ábrelo. No necesita instalación.
-A partir de la 8.1, Echoz se actualiza solo desde la propia app (Ajustes → Actualizaciones).
+Download **`Echoz.exe`** from [Releases](https://github.com/proskilah/echoz/releases/latest) and run it — no installer
+needed. From version 8.1 on, Echoz updates itself (Settings → Updates).
 
-> Tu configuración de versiones anteriores (`%USERPROFILE%\.echoz\config.json`) se importa sola la primera vez.
+The interface is available in **English** and **Spanish** (Settings → Language).
 
-## Problemas conocidos de v7 que se corrigen en v8
+> Settings from older versions (`%USERPROFILE%\.echoz\config.json`) are imported automatically on first launch.
 
-- **El script "se moría" tras encender el PC** y había que reiniciar Echoz. Windows elimina en silencio los hooks de
-  teclado lentos (pasa mucho al arrancar) y la librería `keyboard` nunca los reinstalaba. Ahora el hook es propio,
-  responde al instante y se reinstala solo cada 10 s.
-- **Siguiente/anterior canción fallaban a veces.** Las teclas multimedia simuladas no llevaban la marca de tecla
-  extendida. Ahora se usa la API de control multimedia de Windows (y, si no está, la tecla bien simulada).
-- Asignar una tecla podía dejar todos los atajos bloqueados si la primera pulsación detectada era "soltar".
-- El modo focus quitaba el silencio también a las apps que tú ya habías silenciado.
-- Al desactivar el ducking o cerrar Echoz, la música podía quedarse baja. Ahora se restaura siempre.
-- Iconos descargados de internet → ahora se usa el icono real del ejecutable.
-- Los cambios ya no requieren pulsar "Guardar": se guardan al momento.
+## FAQ
 
-## Desarrollo
+**The overlay doesn't show over my game.** Games in *exclusive fullscreen* draw over everything. Switch the game to
+*borderless windowed* / *fullscreen windowed*.
+
+**My volume keys still change the system volume.** Volume keys are only captured while control is **on** and an app
+is selected. Press your toggle key (Insert by default) and select an app first.
+
+**Does Echoz interact with my games?** Echoz never reads or modifies game memory. It only uses Windows' public audio
+and keyboard APIs — the same ones the Windows volume mixer and media keys rely on.
+
+## Development
 
 ```bash
 pip install -r requirements-dev.txt
-python -m echoz            # ejecutar
-python -m echoz --demo     # interfaz con audio simulado (sirve en cualquier SO)
+python -m echoz            # run
+python -m echoz --demo     # UI with simulated audio (works on any OS)
 pytest -q                  # tests
-pyinstaller echoz.spec     # genera dist/Echoz.exe
+pyinstaller echoz.spec     # builds dist/Echoz.exe
 ```
 
-Cada push a `master` compila `Echoz.exe` en GitHub Actions (pestaña *Actions → Build → Artifacts*).
-Para publicar una versión: crea una etiqueta `vX.Y.Z` y la release con el `.exe` se genera sola.
+Every push to `master` builds `Echoz.exe` with GitHub Actions and runs the test suite on Windows. Publishing a
+release on GitHub attaches the `.exe` automatically.
 
-### Estructura
+### Project layout
 
 ```
 echoz/
-  core/            lógica sin interfaz
-    audio.py         sesiones de audio por app en todas las salidas (pycaw)
-    audio_service.py hilo de audio: volumen, focus, ducking, reinicio automático
-    hotkeys.py       hook de teclado global con watchdog
-    media.py         control multimedia (Windows SMTC + respaldo)
-    ducking.py       motor de ducking (lógica pura, con tests)
-    controller.py    estado y acciones
-  ui/              interfaz (PySide6)
-  config.py        ajustes + migración desde v7
-legacy/echoz_v7.py versión anterior (Tkinter), como referencia
+  core/              logic, no UI
+    audio.py           per-app audio sessions across all outputs (pycaw)
+    audio_service.py   audio thread: volume, focus, ducking, automatic recovery
+    hotkeys.py         global low-level keyboard hook with watchdog
+    media.py           media control and now-playing (Windows SMTC)
+    ducking.py         ducking engine (pure logic, unit-tested)
+    history.py         apps seen before
+    updates.py         self-updater (GitHub Releases)
+    controller.py      state and actions
+  ui/                interface (PySide6)
+  config.py          settings + migration from v7
+legacy/echoz_v7.py   previous Tkinter version, for reference
 ```
 
+## Support
+
+If Echoz is useful to you, consider giving it a ⭐ — it helps other gamers find it.

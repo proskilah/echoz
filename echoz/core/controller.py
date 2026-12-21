@@ -85,6 +85,8 @@ class Controller(QObject):
     def app_name(self, app_id: str | None) -> str:
         if not app_id:
             return ""
+        if app_id == SYSTEM_ID:
+            return tr("app.system")
         a = self.apps.get(app_id)
         if a:
             return a.name

@@ -84,7 +84,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "tray.focus": "Modo focus", "tray.apps": "Controlar app", "tray.quit": "Salir",
         "tray.tip.off": "Echoz · en pausa", "tray.tip.on": "Echoz · activo", "tray.tip.app": "Echoz · {app} {vol}%",
         "tray.still_running": "Echoz sigue funcionando en la bandeja.",
-        "common.icon.choose": "Elegir imagen", "common.images": "Imágenes",
+        "common.icon.choose": "Elegir imagen", "common.images": "Imágenes", "app.system": "Sonidos del sistema",
         # v8.1
         "mixer.history": "Detectadas antes", "mixer.history.sub": "Apps que han sonado alguna vez aunque ahora estén cerradas. Fíjalas o dales una tecla sin abrirlas.",
         "mixer.history.show": "Mostrar {n} apps", "mixer.history.hide": "Ocultar", "mixer.search": "Buscar app…",
@@ -184,7 +184,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "tray.focus": "Focus mode", "tray.apps": "Control app", "tray.quit": "Quit",
         "tray.tip.off": "Echoz · paused", "tray.tip.on": "Echoz · active", "tray.tip.app": "Echoz · {app} {vol}%",
         "tray.still_running": "Echoz keeps running in the tray.",
-        "common.icon.choose": "Choose image", "common.images": "Images",
+        "common.icon.choose": "Choose image", "common.images": "Images", "app.system": "System sounds",
         "mixer.history": "Seen before", "mixer.history.sub": "Apps that played audio at some point, even if closed now. Pin them or give them a key without opening them.",
         "mixer.history.show": "Show {n} apps", "mixer.history.hide": "Hide", "mixer.search": "Search app…",
         "mixer.forget": "Forget this app", "mixer.last_seen": "Seen {when}", "mixer.closed": "Closed",

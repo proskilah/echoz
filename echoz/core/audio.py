@@ -286,8 +286,8 @@ class FakeAudioBackend(AudioBackend):
             ("spotify", "Spotify", 0.45, ["SteelSeries Sonar - Media"]),
             ("discord", "Discord", 0.80, ["SteelSeries Sonar - Chat"]),
             ("valorant", "VALORANT", 0.70, ["SteelSeries Sonar - Gaming"]),
-            ("chrome", "Google Chrome", 0.35, ["Altavoces (Realtek)"]),
-            (SYSTEM_ID, "Sonidos del sistema", 0.60, ["Altavoces (Realtek)"]),
+            ("chrome", "Google Chrome", 0.35, ["Speakers (Realtek)"]),
+            (SYSTEM_ID, "Sonidos del sistema", 0.60, ["Speakers (Realtek)"]),
         ]
         self._apps = {a[0]: AppAudio(a[0], a[1], None, a[2], False, True, list(a[3])) for a in apps}
         self._t0 = time.monotonic()
