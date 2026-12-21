@@ -1,8 +1,8 @@
-ttkbootstrap
-keyboard
-pystray
-Pillow
-pycaw
-comtypes
-psutil
-requests
+PySide6>=6.8
+pycaw>=20240316
+comtypes>=1.4
+psutil>=5.9
+winrt-runtime>=2.0 ; sys_platform == "win32"
+winrt-Windows.Media.Control>=2.0 ; sys_platform == "win32"
+winrt-Windows.Foundation>=2.0 ; sys_platform == "win32"
+winrt-Windows.Foundation.Collections>=2.0 ; sys_platform == "win32"

@@ -1,0 +1,136 @@
+"""Punto de entrada de Echoz."""
+
+from __future__ import annotations
+
+import argparse
+import getpass
+import logging
+import os
+import sys
+from logging.handlers import RotatingFileHandler
+
+from PySide6.QtCore import Qt
+from PySide6.QtNetwork import QLocalServer, QLocalSocket
+from PySide6.QtWidgets import QApplication
+
+from echoz import APP_NAME, __version__, paths
+from echoz.config import Settings
+from echoz.core import win32
+from echoz.i18n import set_language
+
+log = logging.getLogger("echoz")
+
+
+def setup_logging(debug=False):
+    handler = RotatingFileHandler(paths.log_file(), maxBytes=512_000, backupCount=2, encoding="utf-8")
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+    root = logging.getLogger()
+    root.setLevel(logging.DEBUG if debug else logging.INFO)
+    root.addHandler(handler)
+    if debug or not getattr(sys, "frozen", False):
+        root.addHandler(logging.StreamHandler())
+
+    def excepthook(exc_type, exc, tb):
+        logging.getLogger("echoz").critical("Error no controlado", exc_info=(exc_type, exc, tb))
+    sys.excepthook = excepthook
+
+
+def _server_name() -> str:
+    try:
+        user = getpass.getuser()
+    except Exception:
+        user = "user"
+    return f"echoz-single-instance-{user}"
+
+
+def notify_existing_instance() -> bool:
+    sock = QLocalSocket()
+    sock.connectToServer(_server_name())
+    if sock.waitForConnected(300):
+        sock.write(b"show")
+        sock.flush()
+        sock.waitForBytesWritten(300)
+        sock.disconnectFromServer()
+        return True
+    return False
+
+
+def make_backend_factory(fake: bool):
+    if fake or not win32.IS_WINDOWS:
+        from echoz.core.audio import FakeAudioBackend
+        return FakeAudioBackend
+    from echoz.core.audio import WindowsAudioBackend
+    return WindowsAudioBackend
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(prog="echoz")
+    parser.add_argument("--minimized", action="store_true", help="arrancar en la bandeja")
+    parser.add_argument("--debug", action="store_true")
+    parser.add_argument("--demo", action="store_true", help="audio simulado (para probar la interfaz)")
+    args, _ = parser.parse_known_args(argv)
+
+    setup_logging(args.debug)
+    log.info("Echoz %s iniciando", __version__)
+    win32.set_app_user_model_id("proskilah.echoz")
+    QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
+    app = QApplication(sys.argv[:1])
+    app.setApplicationName(APP_NAME)
+    app.setApplicationVersion(__version__)
+    app.setQuitOnLastWindowClosed(False)
+
+    if notify_existing_instance():
+        log.info("Ya hay una instancia abierta; se muestra esa")
+        return 0
+    QLocalServer.removeServer(_server_name())
+    server = QLocalServer()
+    server.listen(_server_name())
+
+    # Importar la interfaz después de crear QApplication
+    from echoz.core.audio_service import AudioService
+    from echoz.core.controller import Controller
+    from echoz.core.hotkeys import create_hotkey_service
+    from echoz.core.media import MediaService
+    from echoz.ui import icons
+    from echoz.ui.main_window import MainWindow, apply_theme
+    from echoz.ui.osd import OsdWindow
+    from echoz.ui.tray import Tray
+
+    settings = Settings().load()
+    set_language(settings["language"])
+    apply_theme(app, settings)
+    app.setWindowIcon(icons.logo_icon())
+
+    fake = args.demo or os.environ.get("ECHOZ_FAKE") == "1"
+    audio = AudioService(make_backend_factory(fake))
+    hotkeys = create_hotkey_service()
+    media = MediaService()
+    controller = Controller(settings, audio, hotkeys, media)
+
+    osd = OsdWindow(settings)
+    controller.osd.connect(osd.show_data)
+
+    def quit_app():
+        tray.hide()
+        app.quit()
+
+    window = MainWindow(controller, osd, quit_app)
+    tray = Tray(controller, window.bring_to_front, quit_app)
+    window.tray = tray
+    tray.show()
+
+    def on_new_connection():
+        conn = server.nextPendingConnection()
+        if conn:
+            conn.readyRead.connect(lambda: (conn.readAll(), window.bring_to_front()))
+    server.newConnection.connect(on_new_connection)
+
+    app.aboutToQuit.connect(controller.shutdown)
+    controller.start()
+
+    if not (args.minimized or settings["start_minimized"]):
+        window.show()
+
+    code = app.exec()
+    log.info("Echoz cerrado (%s)", code)
+    return code
