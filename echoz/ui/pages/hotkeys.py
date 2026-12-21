@@ -6,7 +6,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QVBoxLayout, QWidget
 
-from echoz.core.audio import SYSTEM_ID
 from echoz.i18n import tr
 from echoz.ui import icons
 from echoz.ui.app_icons import provider
@@ -92,8 +91,7 @@ class HotkeysPage(QWidget):
     def _fill_media_combo(self):
         combo = self.media_combo
         current = self.c.settings["media"]["target"]
-        ids = [a["id"] for a in self.c.settings["apps"]]
-        ids += [a for a in self.c.apps if a not in ids and a != SYSTEM_ID]
+        ids = self.c.known_ids()
         if current != "auto" and current not in ids:
             ids.append(current)
         combo.blockSignals(True)

@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, QTimer, Signal
+import time
+
 from PySide6.QtWidgets import (
-    QFileDialog, QFrame, QHBoxLayout, QInputDialog, QMenu, QPushButton, QSizePolicy, QSlider,
-    QVBoxLayout, QWidget,
+    QFrame, QHBoxLayout, QInputDialog, QLineEdit, QMenu, QPushButton, QSizePolicy, QSlider, QVBoxLayout,
+    QWidget,
 )
 
 from echoz.config import app_id_from_name
@@ -14,6 +16,7 @@ from echoz.i18n import tr
 from echoz.ui import icons, theme
 from echoz.ui.app_icons import provider
 from echoz.ui.common import section_title
+from echoz.ui.icon_picker import IconPicker
 from echoz.ui.widgets import AppIcon, KeyChip, LevelMeter, PageHeader, icon_button, label
 
 
@@ -55,6 +58,7 @@ class AppCard(QFrame):
         self.sub = label("", "faint")
         info.addWidget(self.sub)
         self.meter = LevelMeter(4)
+        _retain(self.meter)
         info.addWidget(self.meter)
         box = QWidget()
         box.setLayout(info)
@@ -66,15 +70,18 @@ class AppCard(QFrame):
         self.slider.setRange(0, 100)
         self.slider.setCursor(Qt.CursorShape.PointingHandCursor)
         self.slider.valueChanged.connect(self._slider_moved)
+        _retain(self.slider)
         lay.addWidget(self.slider, 1)
 
         self.pct = label("", "pct")
         self.pct.setFixedWidth(46)
+        _retain(self.pct)
         self.pct.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         lay.addWidget(self.pct)
 
         self.mute_btn = icon_button("volume", tr("mixer.mute"), 18)
         self.mute_btn.clicked.connect(lambda: self.c.toggle_mute(self.app_id, "ui"))
+        _retain(self.mute_btn)
         lay.addWidget(self.mute_btn)
 
         self.key = KeyChip(None, empty_text=tr("mixer.key"))
@@ -110,15 +117,19 @@ class AppCard(QFrame):
             self.style().unpolish(self)
             self.style().polish(self)
         running = audio is not None
-        self.slider.setEnabled(running)
-        self.mute_btn.setEnabled(running)
+        for w in (self.slider, self.mute_btn, self.meter, self.pct):
+            w.setVisible(running)
         if running:
             devs = audio.devices
             dev_txt = " · ".join(d.replace("SteelSeries ", "") for d in devs[:2])
             self.sub.setText(dev_txt or "")
             self.set_volume(audio.volume, audio.muted)
         else:
-            self.sub.setText(tr("mixer.not_running"))
+            seen = self.c.history.apps.get(self.app_id, {}).get("last_seen")
+            if seen:
+                self.sub.setText(f"{tr('mixer.closed')} · {tr('mixer.last_seen', when=_when(seen))}")
+            else:
+                self.sub.setText(tr("mixer.not_running"))
             self.pct.setText("—")
             self.meter.set_value(0)
         pinned = pinned_cfg is not None
@@ -169,14 +180,15 @@ class AppCard(QFrame):
         m.addSeparator()
         m.addAction(icons.icon("image", size=16), tr("mixer.change_icon"), self._choose_icon)
         reset = m.addAction(icons.icon("reset", size=16), tr("mixer.reset_icon"), self._reset_icon)
-        reset.setEnabled(provider().custom_path(self.app_id).exists())
+        reset.setEnabled(provider().custom_path(self.app_id).exists() or provider().auto_path(self.app_id).exists())
+        if self.app_id in self.c.history.apps and self.app_id not in self.c.apps:
+            m.addSeparator()
+            m.addAction(icons.icon("trash", size=16), tr("mixer.forget"), lambda: self.c.forget_app(self.app_id))
         m.exec(self.more.mapToGlobal(self.more.rect().bottomLeft()))
 
     def _choose_icon(self):
-        path, _ = QFileDialog.getOpenFileName(self, tr("common.icon.choose"), "",
-                                              f"{tr('common.images')} (*.png *.jpg *.jpeg *.ico *.bmp)")
-        if path and provider().set_custom(self.app_id, path):
-            self.page.icons_changed()
+        IconPicker(self.app_id, self.c.app_name(self.app_id), self.window()).exec()
+        self.page.icons_changed()
 
     def _reset_icon(self):
         provider().reset_custom(self.app_id)
@@ -216,6 +228,30 @@ class MixerPage(QWidget):
         self.others_box = QVBoxLayout()
         self.others_box.setSpacing(8)
         lay.addLayout(self.others_box)
+        # Detectadas antes (historial)
+        self.hist_head = section_title(tr("mixer.history"), tr("mixer.history.sub"))
+        lay.addLayout(self.hist_head)
+        hist_bar = QHBoxLayout()
+        self.hist_toggle = QPushButton()
+        self.hist_toggle.setIcon(icons.icon("history", size=16))
+        self.hist_toggle.setCheckable(True)
+        self.hist_toggle.toggled.connect(self._toggle_history)
+        self.hist_search = QLineEdit()
+        self.hist_search.setPlaceholderText(tr("mixer.search"))
+        self.hist_search.setClearButtonEnabled(True)
+        self.hist_search.textChanged.connect(lambda _: self.rebuild())
+        self.hist_search.setMaximumWidth(280)
+        self.hist_search.hide()
+        hist_bar.addWidget(self.hist_toggle)
+        hist_bar.addWidget(self.hist_search)
+        hist_bar.addStretch(1)
+        self.hist_bar = QWidget()
+        self.hist_bar.setLayout(hist_bar)
+        lay.addWidget(self.hist_bar)
+        self.hist_box = QVBoxLayout()
+        self.hist_box.setSpacing(8)
+        lay.addLayout(self.hist_box)
+
         self.empty = label(tr("mixer.empty"), "muted")
         self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.empty.setMinimumHeight(80)
@@ -227,6 +263,11 @@ class MixerPage(QWidget):
         controller.settings_changed.connect(self._on_settings)
         controller.volume_changed.connect(self._on_volume)
         controller.levels.connect(self._on_levels)
+        provider().changed.connect(self._icon_changed)
+        self._icon_timer = QTimer(self)
+        self._icon_timer.setSingleShot(True)
+        self._icon_timer.setInterval(150)
+        self._icon_timer.timeout.connect(self.rebuild)
         self.rebuild()
 
     def _on_settings(self, what):
@@ -239,16 +280,33 @@ class MixerPage(QWidget):
             if w:
                 w.setVisible(visible)
 
+    def _toggle_history(self, on):
+        self.hist_search.setVisible(on)
+        if not on:
+            self.hist_search.clear()
+        self.rebuild()
+
+    def _history_ids(self, pinned) -> list[str]:
+        c = self.c
+        ids = [a for a in c.history.ids_by_recency() if a not in pinned and a not in c.apps]
+        q = self.hist_search.text().strip().lower()
+        if q:
+            ids = [a for a in ids if q in a or q in c.app_name(a).lower()]
+        return ids
+
     def rebuild(self):
         c = self.c
         pinned = [a["id"] for a in c.settings["apps"]]
         others = sorted((a for a in c.apps if a not in pinned),
                         key=lambda x: (x == SYSTEM_ID, c.app_name(x).lower()))
-        wanted = pinned + others
+        hist_all = self._history_ids(pinned)
+        show_hist = self.hist_toggle.isChecked()
+        hist = hist_all[:60] if show_hist else []
+        wanted = pinned + others + hist
         for app_id in list(self.cards):
             if app_id not in wanted:
                 self.cards.pop(app_id).deleteLater()
-        for box in (self.pinned_box, self.others_box):
+        for box in (self.pinned_box, self.others_box, self.hist_box):
             while box.count():
                 box.takeAt(0)
         for app_id in wanted:
@@ -258,10 +316,19 @@ class MixerPage(QWidget):
                 card.clicked.connect(self._select)
                 self.cards[app_id] = card
             card.update_from(c.app_name(app_id), c.apps.get(app_id), c.settings.app(app_id), app_id == c.selected)
-            (self.pinned_box if app_id in pinned else self.others_box).addWidget(card)
+            box = self.pinned_box if app_id in pinned else (self.others_box if app_id in c.apps else self.hist_box)
+            box.addWidget(card)
         self._set_section_visible(self.pinned_head, bool(pinned))
         self._set_section_visible(self.others_head, bool(others))
-        self.empty.setVisible(not wanted)
+        n_hist = len([a for a in c.history.ids_by_recency() if a not in pinned and a not in c.apps])
+        self._set_section_visible(self.hist_head, n_hist > 0)
+        self.hist_bar.setVisible(n_hist > 0)
+        self.hist_toggle.setText(tr("mixer.history.hide") if show_hist else tr("mixer.history.show", n=n_hist))
+        self.empty.setVisible(not (pinned or others))
+
+    def _icon_changed(self, _app_id):
+        if not self._icon_timer.isActive():
+            self._icon_timer.start()
 
     def _select(self, app_id):
         self.c.select_app(app_id, notify=False)
@@ -282,7 +349,7 @@ class MixerPage(QWidget):
             self.window().toast(tr("hk.inuse", who=moved))
 
     def icons_changed(self):
-        provider()._cache.clear()
+        provider().invalidate_all()
         self.rebuild()
         self.c.state_changed.emit()
 
@@ -293,3 +360,12 @@ class MixerPage(QWidget):
             self.c.settings.pin_app(app_id, text.strip().replace(".exe", "").replace(".EXE", ""))
             self.c.pin_app(app_id)
 
+
+
+def _when(ts: float) -> str:
+    days = int((time.time() - float(ts)) // 86400)
+    if days <= 0:
+        return tr("when.today")
+    if days == 1:
+        return tr("when.yesterday")
+    return tr("when.days", n=days)

@@ -61,14 +61,38 @@ class DisplayPage(QWidget):
         du = ValueSlider(0.6, 5.0, o["duration"], lambda v: f"{v:.1f} s", steps=44)
         du.value_committed.connect(lambda v: controller.update("osd", "duration", round(v, 1)))
         card.lay.addWidget(du)
+        scr = Segmented([("active", tr("osd.screen.active")), ("primary", tr("osd.screen.primary"))],
+                        o.get("screen", "active"))
+        scr.changed.connect(lambda v: controller.update("osd", "screen", v))
+        card.lay.addWidget(SettingRow(tr("osd.screen"), tr("osd.screen.d"), scr))
         card.lay.addWidget(divider())
-        st = ToggleSwitch(o["show_track"])
-        st.toggled.connect(lambda on: controller.update("osd", "show_track", on))
-        card.lay.addWidget(SettingRow(tr("osd.show_track"), "", st))
         ss = ToggleSwitch(o["show_state"])
         ss.toggled.connect(lambda on: controller.update("osd", "show_state", on))
         card.lay.addWidget(SettingRow(tr("osd.show_state"), "", ss))
         lay.addWidget(card)
+
+        # Avisos multimedia (cada uno es opcional)
+        media = Card()
+        media.lay.addWidget(label(tr("osd.notifications"), "h2"))
+        st = ToggleSwitch(o["show_track"])
+        st.toggled.connect(lambda on: controller.update("osd", "show_track", on))
+        media.lay.addWidget(SettingRow(tr("osd.show_track"), tr("osd.show_track.d"), st))
+        media.lay.addWidget(divider())
+        sp = ToggleSwitch(o.get("show_playback", True))
+        sp.toggled.connect(lambda on: controller.update("osd", "show_playback", on))
+        media.lay.addWidget(SettingRow(tr("osd.show_playback"), "", sp))
+        ex = QHBoxLayout()
+        ex.setSpacing(12)
+        name = controller.app_name(sample_app)
+        self.track_preview = _ClickableOsd({"kind": "track", "app": sample_app, "name": name,
+                                            "title": "Blinding Lights", "artist": "The Weeknd"}, osd_window)
+        self.play_preview = _ClickableOsd({"kind": "playback", "app": sample_app, "name": name, "playing": False,
+                                           "title": "Blinding Lights", "artist": "The Weeknd"}, osd_window)
+        for v in (self.track_preview, self.play_preview):
+            ex.addWidget(v)
+        ex.addStretch(1)
+        media.lay.addLayout(ex)
+        lay.addWidget(media)
 
         # Color de acento
         acc = Card()
@@ -115,3 +139,16 @@ class DisplayPage(QWidget):
 
     def _test(self):
         self.osd_window.show_data(dict(self.preview.data), force=True)
+
+
+class _ClickableOsd(OsdView):
+    """Vista previa que, al hacer clic, muestra ese aviso de verdad."""
+
+    def __init__(self, data, osd_window):
+        super().__init__(data)
+        self.osd_window = osd_window
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setToolTip(tr("osd.test"))
+
+    def mousePressEvent(self, _e):
+        self.osd_window.show_data(dict(self.data), force=True)

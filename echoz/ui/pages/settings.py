@@ -48,6 +48,12 @@ class SettingsPage(QWidget):
         look.lay.addWidget(SettingRow(tr("set.theme"), "", th))
         lay.addWidget(look)
 
+        upd = Card()
+        sw = ToggleSwitch(s["check_updates"])
+        sw.toggled.connect(lambda on: controller.update("", "check_updates", on))
+        upd.lay.addWidget(SettingRow(tr("set.check_updates"), "", sw))
+        lay.addWidget(upd)
+
         about = Card()
         row = QHBoxLayout()
         logo = label("")
@@ -68,6 +74,14 @@ class SettingsPage(QWidget):
         fold.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(paths.data_dir()))))
         row.addWidget(fold)
         row.addWidget(gh)
+        checker = getattr(parent, "updates", None) if parent is not None else None
+        latest = getattr(checker, "latest", None)
+        if latest:
+            dl = QPushButton(tr("update.available", v=latest[0]))
+            dl.setObjectName("primary")
+            dl.setIcon(icons.icon("download", size=16))
+            dl.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(latest[1])))
+            row.addWidget(dl)
         about.lay.addWidget(label(tr("set.about"), "h2"))
         about.lay.addLayout(row)
         lay.addWidget(about)

@@ -82,6 +82,7 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(QSize(980, 640))
         self.resize(1180, 780)
         self.capture = CaptureManager(controller, self)
+        self.updates = None
         self.build()
         controller.settings_changed.connect(self._settings_changed)
 
@@ -109,7 +110,7 @@ class MainWindow(QMainWindow):
             "hotkeys": HotkeysPage(self.c, self.capture),
             "ducking": DuckingPage(self.c),
             "osd": DisplayPage(self.c, self.osd_window),
-            "settings": SettingsPage(self.c),
+            "settings": SettingsPage(self.c, self),
         }
         for key, _ in PAGES:
             sc = QScrollArea()

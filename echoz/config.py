@@ -40,6 +40,7 @@ DEFAULTS: dict[str, Any] = {
     "suppress_keys": True,           # bloquear la función original de los atajos
     "volume_step": 5,                # % por pulsación (por debajo de 10 % se usa 2 %)
     "last_app": None,                # última app seleccionada
+    "check_updates": True,           # avisar si hay una versión nueva en GitHub
     "hotkeys": {
         "toggle": "Insert",
         "focus": None,
@@ -63,7 +64,9 @@ DEFAULTS: dict[str, Any] = {
         "size": "normal",            # normal | large
         "opacity": 0.96,
         "duration": 1.8,
-        "show_track": True,          # mostrar la canción al cambiar de pista
+        "show_track": True,          # avisar al cambiar de canción (también cuando cambia sola)
+        "show_playback": True,       # avisar de play / pausa
+        "screen": "active",          # active (pantalla del juego) | primary
         "show_state": True,          # avisar al activar/pausar el control
     },
     "ducking": {
@@ -145,6 +148,8 @@ def sanitize(data: dict) -> dict:
         o["size"] = "normal"
     o["opacity"] = _clamp(o["opacity"], 0.3, 1.0, 0.96)
     o["duration"] = _clamp(o["duration"], 0.6, 6.0, 1.8)
+    if o.get("screen") not in ("active", "primary"):
+        o["screen"] = "active"
 
     dk = d["ducking"]
     dk["voice_apps"] = [app_id_from_name(x) for x in dk.get("voice_apps") or [] if app_id_from_name(x)]

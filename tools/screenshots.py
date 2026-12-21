@@ -36,6 +36,22 @@ def pump(app, sec):
         time.sleep(0.01)
 
 
+def _demo_cover() -> bytes:
+    from PySide6.QtCore import QBuffer, QIODevice, QPointF
+    from PySide6.QtGui import QLinearGradient
+    img = QImage(120, 120, QImage.Format.Format_ARGB32)
+    p = QPainter(img)
+    g = QLinearGradient(QPointF(0, 0), QPointF(120, 120))
+    g.setColorAt(0, QColor("#b91c1c"))
+    g.setColorAt(1, QColor("#111827"))
+    p.fillRect(img.rect(), g)
+    p.end()
+    buf = QBuffer()
+    buf.open(QIODevice.OpenModeFlag.WriteOnly)
+    img.save(buf, "PNG")
+    return bytes(buf.data())
+
+
 def main(out: Path, theme_name="dark"):
     out.mkdir(parents=True, exist_ok=True)
     app = QApplication.instance() or QApplication([])
@@ -52,6 +68,10 @@ def main(out: Path, theme_name="dark"):
     apply_theme(app, s)
     backend = FakeAudioBackend()
     c = Controller(s, AudioService(lambda: backend), HotkeyService(), MediaService())
+    from echoz.core.audio import AppAudio
+    now = time.time()
+    c.history.observe([AppAudio("cs2", "Counter-Strike 2"), AppAudio("obs64", "OBS Studio")], now=now - 86400 * 3)
+    c.history.observe([AppAudio("steam", "Steam")], now=now - 86400)
     osd = OsdWindow(s)
     w = MainWindow(c, osd, app.quit)
     w.tray = None
@@ -65,6 +85,25 @@ def main(out: Path, theme_name="dark"):
         w.go(page)
         pump(app, 1.2)
         w.grab().save(str(out / f"{theme_name}_{page}.png"))
+    w.go("mixer")
+    w.pages["mixer"].hist_toggle.setChecked(True)
+    pump(app, 0.6)
+    sc = w.stack.currentWidget()
+    sc.verticalScrollBar().setValue(sc.verticalScrollBar().maximum())
+    pump(app, 0.3)
+    w.grab().save(str(out / f"{theme_name}_mixer_history.png"))
+    w.go("osd")
+    sc = w.stack.currentWidget()
+    sc.verticalScrollBar().setValue(sc.verticalScrollBar().maximum())
+    pump(app, 0.3)
+    w.grab().save(str(out / f"{theme_name}_osd_bottom.png"))
+    from echoz.ui.icon_picker import IconPicker
+    dlg = IconPicker("cs2", "Counter-Strike 2", w)
+    dlg.resize(600, 520)
+    dlg.show()
+    pump(app, 0.5)
+    dlg.grab().save(str(out / f"{theme_name}_icon_picker.png"))
+    dlg.close()
 
     # OSD y bandeja
     pal = theme.current()
@@ -74,16 +113,18 @@ def main(out: Path, theme_name="dark"):
         {"kind": "volume", "app": "obs64", "name": "OBS", "volume": None},
         {"kind": "state", "on": True, "text": "Control activado", "app": "spotify", "detail": "Spotify"},
         {"kind": "state", "on": False, "text": "Control en pausa"},
-        {"kind": "track", "app": "spotify", "title": "Blinding Lights", "artist": "The Weeknd"},
+        {"kind": "track", "app": "spotify", "title": "Blinding Lights", "artist": "The Weeknd", "cover": _demo_cover()},
+        {"kind": "playback", "app": "spotify", "playing": True, "title": "Blinding Lights", "artist": "The Weeknd", "cover": _demo_cover()},
+        {"kind": "playback", "app": "spotify", "playing": False, "title": "Blinding Lights", "artist": "The Weeknd"},
     ]
-    img = QImage(760, 40 + 90 * len(samples) // 2 + 120, QImage.Format.Format_ARGB32)
+    img = QImage(760, 40 + 88 * ((len(samples) + 1) // 2) + 80, QImage.Format.Format_ARGB32)
     img.fill(QColor("#3a3f4b"))
     p = QPainter(img)
     for i, d in enumerate(samples):
         v = OsdView(d)
         x, y = 20 + (i % 2) * 360, 20 + (i // 2) * 88
         v.render(p, QPoint(x, y))
-    y0 = 40 + 88 * 3
+    y0 = 30 + 88 * ((len(samples) + 1) // 2)
     x = 20
     for st in [dict(enabled=False, app=None), dict(enabled=True, app=None),
                dict(enabled=True, app="spotify", volume=0.45), dict(enabled=True, app="discord", volume=0.8, muted=True),

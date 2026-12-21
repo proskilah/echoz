@@ -110,6 +110,17 @@ def main(argv=None) -> int:
     osd = OsdWindow(settings)
     controller.osd.connect(osd.show_data)
 
+    # Iconos: pasar la ruta del .exe de cada app (sonando ahora o vista antes)
+    from echoz.ui.app_icons import provider
+
+    def feed_icons():
+        for app_id, entry in controller.history.apps.items():
+            provider().remember_exe(app_id, entry.get("exe"), entry.get("name", ""))
+        for a in controller.apps.values():
+            provider().remember_exe(a.id, a.exe, a.name)
+    feed_icons()
+    controller.apps_changed.connect(feed_icons)
+
     def quit_app():
         tray.hide()
         app.quit()
@@ -118,6 +129,23 @@ def main(argv=None) -> int:
     tray = Tray(controller, window.bring_to_front, quit_app)
     window.tray = tray
     tray.show()
+    provider().changed.connect(lambda _id: (tray.force_refresh(), controller.state_changed.emit()))
+
+    # Aviso de versión nueva
+    from echoz.core.updates import UpdateChecker
+    from PySide6.QtCore import QTimer, QUrl
+    from PySide6.QtGui import QDesktopServices
+    from echoz.i18n import tr
+    updates = UpdateChecker(app)
+    window.updates = updates
+
+    def on_update(version, url):
+        tray.showMessage(tr("update.title"), tr("update.available", v=version), icons.logo_icon(), 8000)
+        tray.messageClicked.connect(lambda: QDesktopServices.openUrl(QUrl(url)))
+        QTimer.singleShot(0, window.build)   # mostrar el botón de descarga en Ajustes
+    updates.available.connect(on_update)
+    if settings["check_updates"]:
+        QTimer.singleShot(15_000, updates.check)
 
     def on_new_connection():
         conn = server.nextPendingConnection()

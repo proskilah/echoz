@@ -69,7 +69,7 @@ class AppChips(QWidget):
 
     def _menu(self, anchor):
         m = QMenu(self)
-        ids = [a["id"] for a in self.c.settings["apps"]] + list(self.c.apps)
+        ids = self.c.known_ids()
         seen = set()
         for app_id in ids:
             if app_id in seen or app_id in self.apps or app_id == SYSTEM_ID:

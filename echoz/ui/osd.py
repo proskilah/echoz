@@ -6,14 +6,29 @@ No roba el foco ni recibe clics (el juego sigue teniendo el teclado y el ratón)
 from __future__ import annotations
 
 from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRectF, Qt, QTimer
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QPainter, QPen
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QImage, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 
+from echoz.core import win32
 from echoz.i18n import tr
 from echoz.ui import icons, theme
 from echoz.ui.app_icons import provider
 
 BASE_W, BASE_H = 320, 68
+
+
+def _cover_image(data: dict) -> QImage | None:
+    """Convierte (una sola vez) los bytes de la portada en QImage."""
+    if "cover_img" in data:
+        return data["cover_img"]
+    img = None
+    raw = data.get("cover")
+    if raw:
+        cand = QImage()
+        if cand.loadFromData(raw):
+            img = cand
+    data["cover_img"] = img
+    return img
 
 
 def paint_osd(p: QPainter, rect: QRectF, data: dict, scale: float = 1.0) -> None:
@@ -38,7 +53,20 @@ def paint_osd(p: QPainter, rect: QRectF, data: dict, scale: float = 1.0) -> None
     icon_rect = QRectF(ix, iy, icon_sz, icon_sz)
 
     app = data.get("app")
-    if app:
+    cover = _cover_image(data)
+    if cover is not None:
+        # Portada del álbum con esquinas redondeadas + icono pequeño de la app
+        clip = QPainterPath()
+        clip.addRoundedRect(icon_rect, 8 * s, 8 * s)
+        p.save()
+        p.setClipPath(clip)
+        p.drawImage(icon_rect, cover)
+        p.restore()
+        if app:
+            b = 18 * s
+            badge = QRectF(icon_rect.right() - b + 4 * s, icon_rect.bottom() - b + 4 * s, b, b)
+            p.drawPixmap(badge.toRect(), provider().pixmap(app, int(round(b)), data.get("name", "")))
+    elif app:
         px = provider().pixmap(app, int(round(icon_sz)), data.get("name", ""))
         p.drawPixmap(icon_rect.toRect(), px)
     else:
@@ -49,7 +77,7 @@ def paint_osd(p: QPainter, rect: QRectF, data: dict, scale: float = 1.0) -> None
 
     tx = icon_rect.right() + 12 * s
     right_w = 56 * s
-    text_w = rect.right() - pad - tx - (right_w if kind in ("volume", "state") else 0)
+    text_w = rect.right() - pad - tx - (right_w if kind in ("volume", "state", "playback") else 0)
     title_f = theme.ui_font(10.5 * s, QFont.Weight.DemiBold)
     small_f = theme.ui_font(8.8 * s)
     big_f = theme.ui_font(17 * s, QFont.Weight.Bold)
@@ -104,7 +132,24 @@ def paint_osd(p: QPainter, rect: QRectF, data: dict, scale: float = 1.0) -> None
         p.drawText(pill, Qt.AlignmentFlag.AlignCenter, "ON" if on else "OFF")
     elif kind == "track":
         draw_text(data.get("title", ""), title_f, pal.text, cy - 21 * s, 20 * s)
-        draw_text(data.get("artist", ""), small_f, pal.text2, cy + 1 * s, 18 * s)
+        draw_text(data.get("artist", "") or data.get("name", ""), small_f, pal.text2, cy + 1 * s, 18 * s)
+    elif kind == "playback":
+        playing = bool(data.get("playing"))
+        head = tr("osd.playing") if playing else tr("osd.paused")
+        title = data.get("title") or data.get("name", "")
+        draw_text(title or head, title_f, pal.text, cy - 21 * s, 20 * s)
+        sub = head if title else ""
+        if data.get("artist"):
+            sub = f"{head} · {data['artist']}"
+        draw_text(sub, small_f, pal.text2, cy + 1 * s, 18 * s)
+        d = 34 * s
+        circ = QRectF(rect.right() - pad - d, cy - d / 2, d, d)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(pal.accent if playing else pal.surface3))
+        p.drawEllipse(circ)
+        glyph = icons.pixmap("play" if playing else "pause", pal.accent_text if playing else pal.text, int(16 * s), 1.5)
+        g = 16 * s
+        p.drawPixmap(QRectF(circ.center().x() - g / 2 + (1.5 * s if playing else 0), circ.center().y() - g / 2, g, g).toRect(), glyph)
     else:
         draw_text(data.get("text", ""), title_f, pal.text, rect.y(), rect.height())
 
@@ -157,6 +202,10 @@ class OsdWindow(QWidget):
         w, h = int(BASE_W * s), int(BASE_H * s)
         self.resize(w, h)
         screen = QGuiApplication.primaryScreen()
+        if self.settings["osd"].get("screen", "active") == "active":
+            name = win32.foreground_monitor_name()
+            if name:
+                screen = next((sc for sc in QGuiApplication.screens() if sc.name() == name), screen)
         geo = screen.availableGeometry() if screen else None
         if geo is None:
             return
