@@ -24,8 +24,10 @@ DEFAULT_ACCENT = "#A78BFA"
 
 HOTKEY_ACTIONS = (
     "toggle", "focus", "mute", "volume_up", "volume_down",
-    "next_app", "prev_app", "media_play_pause", "media_next", "media_prev",
+    "next_app", "prev_app", "media_play_pause", "media_next", "media_prev", "mic_mute",
 )
+
+MAX_SCENES = 12
 
 DEFAULTS: dict[str, Any] = {
     "version": SCHEMA_VERSION,
@@ -53,6 +55,15 @@ DEFAULTS: dict[str, Any] = {
         "media_play_pause": None,
         "media_next": None,
         "media_prev": None,
+        "mic_mute": None,            # silenciar el micrófono (funciona aunque Echoz esté en pausa)
+    },
+    # Escenas: volúmenes guardados que se aplican de golpe (con tecla, bandeja o la app)
+    # [{"id": "gaming", "name": "Gaming", "hotkey": "F9", "volumes": {"spotify": {"volume": 0.2, "muted": False}}}]
+    "scenes": [],
+    # Activar el control solo al abrir ciertas apps (p. ej. juegos) y pausarlo al cerrarlas
+    "auto_enable": {
+        "enabled": False,
+        "apps": [],
     },
     # Apps fijadas en el mezclador. id = nombre del ejecutable sin .exe, en minúsculas
     "apps": [],
@@ -69,6 +80,7 @@ DEFAULTS: dict[str, Any] = {
         "show_playback": True,       # avisar de play / pausa
         "screen": "active",          # active (pantalla del juego) | primary
         "show_state": True,          # avisar al activar/pausar el control
+        "show_mic": True,            # avisar al silenciar / activar el micrófono
     },
     "ducking": {
         "enabled": False,
@@ -90,6 +102,55 @@ def app_id_from_name(name: str | None) -> str:
     if n.endswith(".exe"):
         n = n[:-4]
     return n.strip()
+
+
+def system_language() -> str:
+    """Idioma de Windows: español si el sistema está en español; inglés en cualquier otro caso."""
+    try:
+        import sys
+        if sys.platform == "win32":
+            import ctypes
+            langid = ctypes.windll.kernel32.GetUserDefaultUILanguage()
+            return "es" if (langid & 0x3FF) == 0x0A else "en"
+        import locale
+        loc = (locale.getlocale()[0] or os.environ.get("LANG") or "").lower()
+        return "es" if loc.startswith("es") else "en"
+    except Exception:
+        return "en"
+
+
+def scene_id(name: str, taken=()) -> str:
+    base = "".join(ch if ch.isalnum() else "-" for ch in (name or "").strip().lower()).strip("-")
+    base = "-".join(x for x in base.split("-") if x) or "scene"
+    sid, n = base, 2
+    while sid in taken:
+        sid = f"{base}-{n}"
+        n += 1
+    return sid
+
+
+def _sanitize_scenes(raw) -> list[dict]:
+    out, ids = [], set()
+    for sc in raw or []:
+        if not isinstance(sc, dict):
+            continue
+        name = str(sc.get("name") or "").strip()[:40]
+        if not name:
+            continue
+        sid = str(sc.get("id") or "")
+        if not sid or sid in ids:
+            sid = scene_id(name, ids)
+        ids.add(sid)
+        vols = {}
+        for app_id, v in (sc.get("volumes") or {}).items():
+            aid = app_id_from_name(app_id)
+            if not aid or not isinstance(v, dict):
+                continue
+            vols[aid] = {"volume": _clamp(v.get("volume"), 0.0, 1.0, 1.0), "muted": bool(v.get("muted", False))}
+        out.append({"id": sid, "name": name, "hotkey": keys.normalize(sc.get("hotkey")), "volumes": vols})
+        if len(out) >= MAX_SCENES:
+            break
+    return out
 
 
 def _deep_merge(base: dict, override: dict) -> dict:
@@ -167,6 +228,24 @@ def sanitize(data: dict) -> dict:
     m = d["media"]
     if not isinstance(m.get("target"), str) or not m["target"]:
         m["target"] = "auto"
+
+    d["scenes"] = _sanitize_scenes(d.get("scenes"))
+    # Una tecla solo puede tener un dueño: si una escena repite una ya usada, se quita
+    used = {v for v in d["hotkeys"].values() if v} | {a["hotkey"] for a in d["apps"] if a.get("hotkey")}
+    for sc in d["scenes"]:
+        if sc["hotkey"] in used:
+            sc["hotkey"] = None
+        elif sc["hotkey"]:
+            used.add(sc["hotkey"])
+
+    ae = d["auto_enable"]
+    ae["enabled"] = bool(ae.get("enabled"))
+    seen_ae = []
+    for x in ae.get("apps") or []:
+        aid = app_id_from_name(x)
+        if aid and aid not in seen_ae:
+            seen_ae.append(aid)
+    ae["apps"] = seen_ae
     return d
 
 
@@ -249,7 +328,7 @@ class Settings:
                 log.exception("No se pudo migrar config.json de v7")
                 self.data = sanitize({})
         else:
-            self.data = sanitize({})
+            self.data = sanitize({"language": system_language()})
         self.save()
         return self
 
@@ -299,4 +378,10 @@ class Settings:
         for a in self.data["apps"]:
             if a.get("hotkey") == norm:
                 return f"app:{a['id']}"
+        for sc in self.data["scenes"]:
+            if sc.get("hotkey") == norm:
+                return f"scene:{sc['id']}"
         return None
+
+    def scene(self, sid: str) -> dict | None:
+        return next((x for x in self.data["scenes"] if x["id"] == sid), None)

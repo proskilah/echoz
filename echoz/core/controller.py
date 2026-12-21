@@ -6,11 +6,14 @@ habla con este objeto.
 
 from __future__ import annotations
 
+import json
 import logging
+import time
+from pathlib import Path
 
 from PySide6.QtCore import QObject, QTimer, Signal
 
-from echoz.config import Settings
+from echoz.config import MAX_SCENES, Settings, sanitize, scene_id
 from echoz.core import autostart, keys
 from echoz.core.audio import SYSTEM_ID, AppAudio
 from echoz.core.audio_service import AudioService
@@ -32,6 +35,7 @@ class Controller(QObject):
     settings_changed = Signal(str)    # sección cambiada
     hook_health = Signal(bool)
     capture_done = Signal(str)
+    mic_state = Signal(object)        # True silenciado / False activo / None sin micrófono
 
     def __init__(self, settings: Settings, audio: AudioService, hotkeys: HotkeyService,
                  media: MediaService, parent=None, history: AppHistory | None = None):
@@ -47,6 +51,12 @@ class Controller(QObject):
         self.selected: str | None = settings.get("last_app")
         self.apps: dict[str, AppAudio] = {}
         self.hook_ok = True
+        self.mic_muted: bool | None = None
+        self.active_scene: str | None = None
+        self._pending_scene: dict[str, dict] = {}     # apps de la escena que aún no estaban abiertas
+        self._pending_until = 0.0
+        self._auto_on = False                          # el control lo activó "auto-activar"
+        self._auto_running = False
 
         audio.apps_changed.connect(self._on_apps)
         audio.volume_changed.connect(self._on_volume)
@@ -59,6 +69,7 @@ class Controller(QObject):
         media.track.connect(self._on_track)
         media.playback.connect(self._on_playback)
         media.done.connect(self._on_media_done)
+        audio.mic_changed.connect(self._on_mic)
 
         self._capture_timer = QTimer(self)
         self._capture_timer.setSingleShot(True)
@@ -129,7 +140,9 @@ class Controller(QObject):
         return sorted((a for a in self.apps if a != SYSTEM_ID), key=lambda x: self.app_name(x).lower())
 
     # -- Acciones ------------------------------------------------------------
-    def set_enabled(self, on: bool, notify: bool = True):
+    def set_enabled(self, on: bool, notify: bool = True, auto: bool = False, reason: str = ""):
+        if not auto:
+            self._auto_on = False          # el usuario manda: no apagarlo solo después
         if on == self.enabled:
             return
         self.enabled = on
@@ -139,6 +152,8 @@ class Controller(QObject):
         self.state_changed.emit()
         if notify and self.settings["osd"]["show_state"]:
             name = self.app_name(self.selected) if on and self.selected else ""
+            if reason:
+                name = reason
             self.osd.emit({"kind": "state", "on": on, "text": tr("osd.enabled" if on else "osd.disabled"),
                            "app": self.selected if on else None, "detail": name})
 
@@ -221,6 +236,9 @@ class Controller(QObject):
                 table[b] = entry
 
         add(hk.get("toggle"), HotkeyEntry("toggle", sup))
+        # El micrófono se puede silenciar siempre, también con Echoz en pausa
+        mic = keys.Binding.parse(hk.get("mic_mute"))
+        add(hk.get("mic_mute"), HotkeyEntry("mic_mute", sup or bool(mic and mic.is_media_key)))
         if self.enabled:
             if self.selected:
                 # Las teclas de volumen se bloquean siempre: si no, Windows cambiaría
@@ -240,6 +258,9 @@ class Controller(QObject):
             for a in self.settings["apps"]:
                 if a.get("hotkey"):
                     add(a["hotkey"], HotkeyEntry("app:" + a["id"], sup))
+            for sc in self.settings["scenes"]:
+                if sc.get("hotkey"):
+                    add(sc["hotkey"], HotkeyEntry("scene:" + sc["id"], sup))
         self.hotkeys.set_table(table)
 
     def _on_hotkey(self, action: str, repeat: bool):
@@ -261,6 +282,10 @@ class Controller(QObject):
             self.media_action(action)
         elif action.startswith("app:"):
             self.select_app(action[4:])
+        elif action == "mic_mute":
+            self.toggle_mic()
+        elif action.startswith("scene:"):
+            self.apply_scene(action[6:])
 
     def start_capture(self):
         # Mientras se captura no debe dispararse ningún atajo
@@ -304,6 +329,12 @@ class Controller(QObject):
         if kind == "hotkey":
             self.settings.data["hotkeys"][ident] = None
             return tr(f"hk.{ident}")
+        if kind == "scene":
+            sc = self.settings.scene(ident)
+            if sc:
+                sc["hotkey"] = None
+                return sc["name"]
+            return None
         a = self.settings.app(ident)
         if a:
             a["hotkey"] = None
@@ -327,7 +358,7 @@ class Controller(QObject):
 
     def _commit(self, what: str):
         self.settings.save()
-        if what in ("hotkeys", "apps", "suppress_keys"):
+        if what in ("hotkeys", "apps", "suppress_keys", "scenes"):
             self.rebuild_hotkeys()
         if what == "ducking":
             self.audio.set_ducking(self.settings["ducking"])
@@ -335,12 +366,207 @@ class Controller(QObject):
             autostart.set_enabled(self.settings["start_with_windows"])
         if what in ("osd", "media"):
             self._update_media_watch()
+        if what == "auto_enable":
+            if self.settings["auto_enable"]["enabled"]:
+                self._check_auto_enable()
+            else:
+                self._auto_running = self._auto_on = False
         self.settings_changed.emit(what)
+
+    # -- Micrófono --------------------------------------------------------------
+    def toggle_mic(self, origin="hotkey"):
+        self.audio.set_mic_mute(None, origin)
+
+    def set_mic(self, muted: bool, origin="ui"):
+        self.audio.set_mic_mute(bool(muted), origin)
+
+    def _on_mic(self, muted, origin: str):
+        previous = self.mic_muted
+        self.mic_muted = muted
+        self.mic_state.emit(muted)
+        self.state_changed.emit()
+        if not self.settings["osd"].get("show_mic", True):
+            return
+        if muted is None:
+            if origin != "poll":
+                self.osd.emit({"kind": "message", "text": tr("osd.no_mic")})
+            return
+        # Cambios hechos fuera de Echoz (botón del auricular…) también se avisan,
+        # pero no el estado inicial al arrancar.
+        if origin == "poll" and previous is None:
+            return
+        self.osd.emit({"kind": "mic", "muted": bool(muted),
+                       "text": tr("osd.mic_off" if muted else "osd.mic_on")})
+
+    # -- Escenas -------------------------------------------------------------------
+    def scene_snapshot(self) -> dict[str, dict]:
+        """Volúmenes actuales de las apps abiertas (sin la bajada del ducking)."""
+        out = {}
+        for app_id, a in self.apps.items():
+            if app_id.startswith("pid"):
+                continue
+            vol = self.audio.user_volume(app_id, a.volume)
+            out[app_id] = {"volume": round(float(vol), 3), "muted": bool(a.muted)}
+        return out
+
+    def save_scene(self, name: str, sid: str | None = None) -> dict | None:
+        """Crea una escena con los volúmenes actuales, o la actualiza si se pasa sid."""
+        scenes = self.settings.data["scenes"]
+        vols = self.scene_snapshot()
+        if sid:
+            sc = self.settings.scene(sid)
+            if sc is None:
+                return None
+            sc["volumes"] = vols
+            if name:
+                sc["name"] = name.strip()[:40]
+        else:
+            name = (name or "").strip()[:40]
+            if not name or len(scenes) >= MAX_SCENES:
+                return None
+            sc = {"id": scene_id(name, {x["id"] for x in scenes}), "name": name, "hotkey": None, "volumes": vols}
+            scenes.append(sc)
+        self._commit("scenes")
+        return self.settings.scene(sc["id"])
+
+    def rename_scene(self, sid: str, name: str):
+        sc = self.settings.scene(sid)
+        if sc and name.strip():
+            sc["name"] = name.strip()[:40]
+            self._commit("scenes")
+
+    def delete_scene(self, sid: str):
+        self.settings.data["scenes"] = [x for x in self.settings.data["scenes"] if x["id"] != sid]
+        if self.active_scene == sid:
+            self.active_scene = None
+            self._pending_scene = {}
+        self._commit("scenes")
+
+    def move_scene(self, sid: str, delta: int):
+        lst = self.settings.data["scenes"]
+        i = next((k for k, x in enumerate(lst) if x["id"] == sid), None)
+        if i is None:
+            return
+        j = max(0, min(len(lst) - 1, i + delta))
+        if i != j:
+            lst.insert(j, lst.pop(i))
+            self._commit("scenes")
+
+    def set_scene_volume(self, sid: str, app_id: str, volume: float | None):
+        """Cambia (o quita con None) el volumen de una app dentro de una escena."""
+        sc = self.settings.scene(sid)
+        if not sc:
+            return
+        if volume is None:
+            sc["volumes"].pop(app_id, None)
+        else:
+            cur = sc["volumes"].get(app_id, {"muted": False})
+            sc["volumes"][app_id] = {"volume": max(0.0, min(1.0, float(volume))), "muted": cur.get("muted", False)}
+        self._commit("scenes")
+
+    def set_scene_hotkey(self, sid: str, text: str | None) -> str | None:
+        norm = keys.normalize(text)
+        moved = self._steal(norm, f"scene:{sid}")
+        sc = self.settings.scene(sid)
+        if sc:
+            sc["hotkey"] = norm
+        self._commit("scenes")
+        return moved
+
+    def apply_scene(self, sid: str, notify: bool = True):
+        sc = self.settings.scene(sid)
+        if not sc:
+            return
+        now_open = {k: v for k, v in sc["volumes"].items() if k in self.apps}
+        self._pending_scene = {k: v for k, v in sc["volumes"].items() if k not in self.apps}
+        # Las apps que se abran en los próximos 30 min también reciben su volumen
+        self._pending_until = time.monotonic() + 30 * 60
+        self.active_scene = sid
+        if now_open:
+            self.audio.apply_volumes(now_open)
+        self.state_changed.emit()
+        if notify:
+            self.osd.emit({"kind": "scene", "text": sc["name"],
+                           "detail": tr("osd.scene_detail", n=len(now_open)) if now_open else tr("osd.scene_later")})
+
+    def _apply_pending_scene(self):
+        if not self._pending_scene:
+            return
+        if time.monotonic() > self._pending_until:
+            self._pending_scene = {}
+            return
+        ready = {k: v for k, v in self._pending_scene.items() if k in self.apps}
+        if ready:
+            for k in ready:
+                self._pending_scene.pop(k, None)
+            self.audio.apply_volumes(ready)
+
+    # -- Auto-activar con juegos --------------------------------------------------
+    def auto_enable_has(self, app_id: str) -> bool:
+        ae = self.settings["auto_enable"]
+        return ae["enabled"] and app_id in ae["apps"]
+
+    def set_auto_enable_app(self, app_id: str, on: bool):
+        """Atajo del menú de cada app: la añade (y activa la función) o la quita."""
+        ae = self.settings.data["auto_enable"]
+        apps = [a for a in ae["apps"] if a != app_id]
+        if on:
+            apps.append(app_id)
+            ae["enabled"] = True
+        ae["apps"] = apps
+        self._commit("auto_enable")
+
+    def set_auto_enable(self, enabled: bool | None = None, apps: list | None = None):
+        ae = self.settings.data["auto_enable"]
+        if enabled is not None:
+            ae["enabled"] = bool(enabled)
+        if apps is not None:
+            ae["apps"] = list(apps)
+        self._commit("auto_enable")
+
+    def _check_auto_enable(self):
+        ae = self.settings["auto_enable"]
+        running = [a for a in ae["apps"] if a in self.apps] if ae["enabled"] else []
+        was = self._auto_running
+        self._auto_running = bool(running)
+        if running and not was and not self.enabled:
+            self._auto_on = True
+            self.set_enabled(True, auto=True, reason=tr("osd.auto_reason", app=self.app_name(running[0])))
+        elif was and not running and self._auto_on and self.enabled:
+            self._auto_on = False
+            self.set_enabled(False, auto=True)
+
+    # -- Copia de seguridad -------------------------------------------------------
+    def export_settings(self, path) -> None:
+        data = {"echoz_backup": 1, "settings": self.settings.data}
+        Path(path).write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    def import_settings(self, path) -> None:
+        """Carga una copia. Lanza ValueError si el archivo no es válido."""
+        try:
+            raw = json.loads(Path(path).read_text(encoding="utf-8"))
+        except Exception as e:
+            raise ValueError(str(e)) from e
+        if isinstance(raw, dict) and "settings" in raw and isinstance(raw["settings"], dict):
+            raw = raw["settings"]
+        if not isinstance(raw, dict) or not ({"hotkeys", "apps", "osd"} & set(raw)):
+            raise ValueError("not an Echoz settings file")
+        last = self.settings.data.get("last_app")
+        self.settings.data = sanitize(raw)
+        self.settings.data["last_app"] = last
+        self.settings.save()
+        self.audio.set_ducking(self.settings["ducking"])
+        autostart.set_enabled(self.settings["start_with_windows"])
+        self._update_media_watch()
+        self.rebuild_hotkeys()
+        self.settings_changed.emit("all")
 
     # -- Señales de los servicios ----------------------------------------------
     def _on_apps(self, apps: list):
         self.apps = {a.id: a for a in apps}
         self.history.observe(apps)
+        self._apply_pending_scene()
+        self._check_auto_enable()
         self.apps_changed.emit()
 
     def _on_volume(self, app_id: str, vol: float, muted: bool, origin: str):

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QHBoxLayout, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QMessageBox, QPushButton, QVBoxLayout, QWidget
 
 from echoz import REPO_URL, __version__, paths
 from echoz.i18n import tr
@@ -48,8 +48,43 @@ class SettingsPage(QWidget):
         look.lay.addWidget(SettingRow(tr("set.theme"), "", th))
         lay.addWidget(look)
 
+        auto = Card()
+        auto.lay.addWidget(label(tr("set.auto"), "h2"))
+        ae = s["auto_enable"]
+        self.auto_sw = ToggleSwitch(ae["enabled"])
+        self.auto_sw.toggled.connect(lambda on: controller.set_auto_enable(enabled=on))
+        auto.lay.addWidget(SettingRow(tr("set.auto.enable"), tr("set.auto.enable.d"), self.auto_sw))
+        auto.lay.addWidget(divider())
+        from echoz.ui.pages.ducking import AppChips
+        self.auto_apps = AppChips(controller, ae["apps"])
+        self.auto_apps.changed.connect(lambda apps: controller.set_auto_enable(apps=apps))
+        auto.lay.addWidget(label(tr("set.auto.apps"), "h3"))
+        auto.lay.addWidget(self.auto_apps)
+        lay.addWidget(auto)
+        controller.settings_changed.connect(self._auto_changed)
+
         self.updates_card = UpdatesCard(controller, parent)
         lay.addWidget(self.updates_card)
+
+        backup = Card()
+        brow = QHBoxLayout()
+        bt = QVBoxLayout()
+        bt.setSpacing(2)
+        bt.addWidget(label(tr("set.backup"), "h2"))
+        bt.addWidget(label(tr("set.backup.d"), "muted", wrap=True))
+        brow.addLayout(bt, 1)
+        exp = QPushButton(tr("set.export"))
+        exp.setIcon(icons.icon("download", size=16))
+        exp.setCursor(Qt.CursorShape.PointingHandCursor)
+        exp.clicked.connect(self._export)
+        imp = QPushButton(tr("set.import"))
+        imp.setIcon(icons.icon("upload", size=16))
+        imp.setCursor(Qt.CursorShape.PointingHandCursor)
+        imp.clicked.connect(self._import)
+        brow.addWidget(exp)
+        brow.addWidget(imp)
+        backup.lay.addLayout(brow)
+        lay.addWidget(backup)
 
         about = Card()
         row = QHBoxLayout()
@@ -76,6 +111,43 @@ class SettingsPage(QWidget):
         about.lay.addLayout(row)
         lay.addWidget(about)
         lay.addStretch(1)
+
+
+    def _auto_changed(self, what):
+        if what != "auto_enable":
+            return
+        ae = self.c.settings["auto_enable"]
+        self.auto_sw.blockSignals(True)
+        self.auto_sw.setChecked(ae["enabled"])
+        self.auto_sw.blockSignals(False)
+        if ae["apps"] != self.auto_apps.apps:
+            self.auto_apps.set_apps(ae["apps"])
+
+    def _export(self):
+        import datetime
+        default = str(paths.data_dir().parent / f"echoz-backup-{datetime.date.today():%Y-%m-%d}.json")
+        path, _ = QFileDialog.getSaveFileName(self, tr("set.export").rstrip("…"), default, f"{tr('common.json')} (*.json)")
+        if not path:
+            return
+        try:
+            self.c.export_settings(path)
+            self.window().toast(tr("set.export.done"))
+        except OSError as e:
+            self.window().toast(str(e))
+
+    def _import(self):
+        path, _ = QFileDialog.getOpenFileName(self, tr("set.import").rstrip("…"), str(paths.data_dir().parent),
+                                              f"{tr('common.json')} (*.json)")
+        if not path:
+            return
+        if QMessageBox.question(self, tr("set.import").rstrip("…"), tr("set.import.confirm")) != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            self.c.import_settings(path)
+        except ValueError:
+            self.window().toast(tr("set.import.error"))
+            return
+        self.window().toast(tr("set.import.done"))
 
 
 class UpdatesCard(Card):

@@ -44,6 +44,9 @@ def step_volume(current: float, up: bool, step_pct: int) -> float:
     return max(0.0, min(1.0, new_pct / 100.0))
 
 
+_UNKNOWN = object()
+
+
 class AudioService(QObject):
     apps_changed = Signal(list)                  # list[AppAudio]
     volume_changed = Signal(str, float, bool, str)  # app_id, volumen, muted, origen
@@ -51,6 +54,7 @@ class AudioService(QObject):
     levels = Signal(dict)                        # {app_id: pico}
     ducking_state = Signal(float, bool, float)   # nivel de voz, atenuando, multiplicador
     status = Signal(str)                         # "ok" | "error"
+    mic_changed = Signal(object, str)            # muted (None = sin micrófono), origen
 
     def __init__(self, backend_factory, parent=None):
         super().__init__(parent)
@@ -64,6 +68,7 @@ class AudioService(QObject):
         self._focus_muted: set[str] = set()
         self._engine = DuckingEngine()
         self._apps: dict[str, AppAudio] = {}
+        self._mic: bool | None | object = _UNKNOWN
 
     # -- API pública (cualquier hilo) --------------------------------------
     def start(self):
@@ -105,6 +110,18 @@ class AudioService(QObject):
 
     def refresh(self):
         self._q.put(("refresh",))
+
+    def set_mic_mute(self, muted: bool | None, origin="hotkey"):
+        """muted=None alterna."""
+        self._q.put(("mic", muted, origin))
+
+    def user_volume(self, app_id: str, current: float) -> float:
+        """Volumen elegido por el usuario (sin la bajada temporal del ducking)."""
+        return self._engine.base.get(app_id, current)
+
+    def apply_volumes(self, volumes: dict, origin="scene"):
+        """{app_id: {"volume": v, "muted": m}} de una vez (escenas)."""
+        self._q.put(("apply", dict(volumes), origin))
 
     # -- Hilo ----------------------------------------------------------------
     def _make_backend(self) -> AudioBackend | None:
@@ -198,6 +215,17 @@ class AudioService(QObject):
             self._focus_muted.discard(gone)
         if emit and old != {a.id: a.signature() for a in apps}:
             self.apps_changed.emit(apps)
+        if emit:
+            self._poll_mic(backend)
+
+    def _poll_mic(self, backend, origin="poll"):
+        try:
+            st = backend.get_mic_mute()
+        except Exception:
+            st = None
+        if st is not self._mic and st != self._mic:
+            self._mic = st
+            self.mic_changed.emit(st, origin)
 
     def _ensure_app(self, backend, app_id) -> bool:
         if app_id in self._apps:
@@ -281,6 +309,37 @@ class AudioService(QObject):
                         if base is not None:
                             backend.set_volume(app_id, base)
                         self._engine.forget(app_id)
+        elif kind == "mic":
+            _, muted, origin = cmd
+            cur = backend.get_mic_mute()
+            if cur is None:
+                self._mic = None
+                self.mic_changed.emit(None, origin)
+                return
+            target = (not cur) if muted is None else bool(muted)
+            backend.set_mic_mute(target)
+            self._mic = backend.get_mic_mute()
+            self.mic_changed.emit(self._mic, origin)
+        elif kind == "apply":
+            _, volumes, origin = cmd
+            self._do_refresh(backend, emit=False)
+            for app_id, v in volumes.items():
+                if app_id not in self._apps:
+                    continue
+                vol = max(0.0, min(1.0, float(v.get("volume", 1.0))))
+                muted = bool(v.get("muted", False))
+                # Si el ducking está bajando esta app, su volumen "real" es el de base
+                if app_id in self._engine.base:
+                    applied = max(0.0, min(1.0, vol * self._engine.multiplier))
+                    self._engine.base[app_id] = vol
+                    self._engine.applied[app_id] = applied
+                    backend.set_volume(app_id, applied)
+                else:
+                    backend.set_volume(app_id, vol)
+                backend.set_mute(app_id, muted)
+                self._focus_muted.discard(app_id)
+                self._update_cached(app_id, vol, muted)
+                self.volume_changed.emit(app_id, vol, muted, origin)
         elif kind == "meters":
             self._meters_wanted = cmd[1]
         elif kind == "refresh":

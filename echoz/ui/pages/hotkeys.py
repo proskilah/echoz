@@ -14,7 +14,7 @@ from echoz.ui.widgets import (
 )
 
 GROUPS = [
-    ("hk.group.general", ["toggle", "focus", "mute"]),
+    ("hk.group.general", ["toggle", "focus", "mute", "mic_mute"]),
     ("hk.group.volume", ["volume_up", "volume_down"]),
     ("hk.group.apps", ["next_app", "prev_app"]),
     ("hk.group.media", ["media_play_pause", "media_next", "media_prev"]),

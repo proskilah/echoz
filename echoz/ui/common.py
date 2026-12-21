@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QObject
+from PySide6.QtCore import QObject, Qt
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout
 
 from echoz.i18n import tr
@@ -62,7 +62,11 @@ class StatusHero(QFrame):
 
         self.focus_pill = label(tr("state.focus"), "pillWarn")
         self.hook_pill = label(tr("state.hook_error"), "pillDanger")
+        self.mic_pill = label(tr("state.mic_muted"), "pillDanger")
+        self.mic_pill.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.mic_pill.mousePressEvent = lambda _e: controller.set_mic(False, "ui")
         lay.addWidget(self.hook_pill)
+        lay.addWidget(self.mic_pill)
         lay.addWidget(self.focus_pill)
 
         self.app_box = QFrame()
@@ -115,6 +119,7 @@ class StatusHero(QFrame):
             self.style().polish(self)
         self.focus_pill.setVisible(c.focus)
         self.hook_pill.setVisible(not c.hook_ok)
+        self.mic_pill.setVisible(bool(c.mic_muted))
         if c.selected:
             self.app_box.show()
             self.app_icon.set_app(c.selected, c.app_name(c.selected))

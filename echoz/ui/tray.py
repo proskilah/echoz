@@ -22,7 +22,8 @@ SIZES = (16, 20, 24, 32, 40, 48, 64)
 
 
 def render_tray_pixmap(size: int, *, enabled: bool, app: str | None, name: str = "",
-                       volume: float | None = None, muted=False, focus=False, accent="#A78BFA") -> QPixmap:
+                       volume: float | None = None, muted=False, focus=False, accent="#A78BFA",
+                       mic_muted=False) -> QPixmap:
     px = QPixmap(size, size)
     px.fill(Qt.GlobalColor.transparent)
     p = QPainter(px)
@@ -64,6 +65,17 @@ def render_tray_pixmap(size: int, *, enabled: bool, app: str | None, name: str =
             if muted:
                 span = -360 * 16
             p.drawArc(rr, 90 * 16, span)
+    if mic_muted and size >= 16:
+        # Insignia roja con un micro tachado abajo a la izquierda
+        d = size * 0.44
+        badge = QRectF(0.5, size - d - 0.5, d, d)
+        p.setPen(QPen(QColor("#13131A"), max(1.0, size * 0.05)))
+        p.setBrush(QColor("#EF4444"))
+        p.drawEllipse(badge)
+        if size >= 24:
+            g = d * 0.72
+            p.drawPixmap(QRectF(badge.center().x() - g / 2, badge.center().y() - g / 2, g, g).toRect(),
+                         icons.pixmap("mic_off", "#FFFFFF", max(6, int(g)), 2.4, dpr=1.0))
     if focus and enabled:
         d = size * 0.34
         p.setPen(QPen(QColor("#13131A"), max(1.0, size * 0.06)))
@@ -94,11 +106,14 @@ class Tray(QSystemTrayIcon):
         controller.state_changed.connect(self.refresh)
         controller.apps_changed.connect(self.refresh)
         controller.volume_changed.connect(lambda *_: self.refresh())
+        controller.mic_state.connect(lambda *_: self.refresh())
         self.refresh()
 
     def _activated(self, reason):
         if reason in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick):
             self._show_window()
+        elif reason == QSystemTrayIcon.ActivationReason.MiddleClick:
+            self.c.toggle()               # clic central: activar / pausar sin abrir nada
 
     def force_refresh(self):
         self._last_key = None
@@ -110,11 +125,12 @@ class Tray(QSystemTrayIcon):
         a = c.apps.get(app) if app else None
         vol = a.volume if a else None
         muted = a.muted if a else False
-        key = (c.enabled, app, None if vol is None else round(vol, 2), muted, c.focus, theme.current().accent)
+        mic = bool(c.mic_muted)
+        key = (c.enabled, app, None if vol is None else round(vol, 2), muted, c.focus, theme.current().accent, mic)
         if key != self._last_key:
             self._last_key = key
             self.setIcon(tray_icon(enabled=c.enabled, app=app, name=c.app_name(app), volume=vol, muted=muted,
-                                   focus=c.focus, accent=theme.current().accent))
+                                   focus=c.focus, accent=theme.current().accent, mic_muted=mic))
         if not c.enabled:
             tip = tr("tray.tip.off")
         elif app and vol is not None:
@@ -127,6 +143,8 @@ class Tray(QSystemTrayIcon):
             tip = tr("tray.tip.on")
         if c.focus:
             tip += f" · {tr('state.focus')}"
+        if mic:
+            tip += f" · {tr('state.mic_muted')}"
         self.setToolTip(tip)
 
     def _build_menu(self):
@@ -154,6 +172,22 @@ class Tray(QSystemTrayIcon):
         f.setEnabled(c.enabled and bool(c.selected))
         f.triggered.connect(lambda on: c.set_focus(on))
         m.addAction(f)
+
+        scenes = m.addMenu(icons.icon("layers", size=16), tr("tray.scenes"))
+        if not c.settings["scenes"]:
+            scenes.addAction(tr("tray.scenes.none")).setEnabled(False)
+        for sc in c.settings["scenes"]:
+            a = scenes.addAction(sc["name"])
+            a.setCheckable(True)
+            a.setChecked(sc["id"] == c.active_scene)
+            a.triggered.connect(lambda _=False, x=sc["id"]: c.apply_scene(x))
+
+        mic = QAction(tr("tray.mic"), m)
+        mic.setCheckable(True)
+        mic.setChecked(bool(c.mic_muted))
+        mic.setEnabled(c.mic_muted is not None)
+        mic.triggered.connect(lambda on: c.set_mic(on, "ui"))
+        m.addAction(mic)
         m.addSeparator()
         o = QAction(tr("tray.open"), m)
         o.triggered.connect(self._show_window)

@@ -90,6 +90,8 @@ DISPLAY = {
     "PageUp": "RePág", "PageDown": "AvPág", "Delete": "Supr", "Insert": "Insert",
     "Left": "←", "Right": "→", "Up": "↑", "Down": "↓",
 }
+# En inglés se usan los nombres de las teclas de un teclado en inglés
+DISPLAY_EN = {"PageUp": "PgUp", "PageDown": "PgDn", "Delete": "Del"}
 
 
 @dataclass(frozen=True)
@@ -138,7 +140,9 @@ class Binding:
     def display(self) -> str:
         parts = [n for bit, n in MOD_NAMES if self.mods & bit]
         name = VK_NAMES.get(self.vk, f"VK{self.vk:02X}")
-        parts.append(DISPLAY.get(name, name))
+        from echoz.i18n import language
+        table = {**DISPLAY, **DISPLAY_EN} if language() == "en" else DISPLAY
+        parts.append(table.get(name, name))
         return " + ".join(parts)
 
     @property

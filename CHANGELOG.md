@@ -1,5 +1,19 @@
 # Changelog
 
+## 8.2.0
+- **Scenes**: save the current volume of every app as a named scene and apply it with a hotkey, from the tray
+  or from the new *Scenes* page. Apps that are closed when you apply a scene get their volume as soon as they open
+  (for 30 minutes). Scenes can be updated, renamed, reordered, and apps can be removed from them.
+- **Microphone mute hotkey**: mutes the default microphone(s) system-wide, even while Echoz is paused. On-screen
+  notification (also when the mic is muted from outside Echoz, e.g. a headset button), a red badge on the tray
+  icon and a "Mic muted" pill in the app — click it to unmute.
+- **Auto-enable with games**: pick apps (from Settings or each app's menu in the mixer) that turn Echoz on when
+  they start playing audio and pause it when they close. A manual toggle always wins.
+- **Backup**: export and import all settings to a file (Settings → Backup).
+- On first run, Echoz now uses the **Windows display language** (English unless Windows is in Spanish).
+- Middle-click the tray icon to enable/pause control.
+- Key names follow the interface language (Del / Supr, PgUp / RePág).
+
 ## 8.1.0
 - **Real icons from each `.exe`** (256 px) in the mixer, the on-screen display and the tray. In 8.0 the executable
   path never reached the icon provider, so apps showed a letter instead.
