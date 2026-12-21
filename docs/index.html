@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Echoz — Per-app volume control for Windows with hotkeys, built for gaming</title>
+<meta name="description" content="Echoz is a free Windows app to control the volume of each app (Spotify, Discord, your game) with global hotkeys without leaving your game. Scenes, mic mute, ducking and SteelSeries Sonar support.">
+<meta name="keywords" content="Echoz, Echoz sound mixer, per-app volume control, Windows volume hotkeys, Spotify volume in game, Discord volume hotkey, SteelSeries Sonar, volume mixer, gaming">
+<link rel="canonical" href="https://proskilah.github.io/echoz/">
+<link rel="icon" href="logo.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Echoz — Per-app volume control for Windows">
+<meta property="og:description" content="Turn Spotify or Discord down without leaving your game. Free, open source.">
+<meta property="og:url" content="https://proskilah.github.io/echoz/">
+<meta property="og:image" content="https://proskilah.github.io/echoz/mixer.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Echoz",
+  "alternateName": "Echoz Sound Mixer",
+  "description": "Per-app volume control for Windows with global hotkeys, built for gaming.",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "Windows 10, Windows 11",
+  "softwareVersion": "8.3.0",
+  "url": "https://proskilah.github.io/echoz/",
+  "downloadUrl": "https://github.com/proskilah/echoz/releases/latest/download/Echoz.exe",
+  "screenshot": "https://proskilah.github.io/echoz/mixer.png",
+  "license": "https://opensource.org/licenses/MIT",
+  "author": {"@type": "Person", "name": "proskilah", "url": "https://github.com/proskilah"},
+  "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
+}
+</script>
+<style>
+  :root { --bg:#0E0E13; --surface:#191921; --surface2:#21212B; --border:#2A2A36; --text:#EEEEF4; --text2:#A3A3B5; --accent:#A78BFA; --accent2:#8B5CF6; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:"Segoe UI Variable","Segoe UI",system-ui,-apple-system,sans-serif; line-height:1.55; }
+  a { color:var(--accent); text-decoration:none; }
+  .wrap { max-width:1080px; margin:0 auto; padding:0 24px; }
+  header.top { display:flex; align-items:center; justify-content:space-between; padding:20px 0; }
+  .brand { display:flex; align-items:center; gap:10px; font-weight:700; font-size:20px; color:var(--text); }
+  .brand img { width:34px; height:34px; }
+  nav a { color:var(--text2); margin-left:22px; font-size:15px; }
+  nav a:hover { color:var(--text); }
+  .hero { text-align:center; padding:64px 0 40px; background:radial-gradient(60% 60% at 50% 0%, rgba(139,92,246,.22), transparent 70%); }
+  .hero img.logo { width:88px; height:88px; }
+  h1 { font-size:clamp(34px,5vw,54px); line-height:1.1; margin:18px 0 14px; letter-spacing:-.02em; }
+  .lead { color:var(--text2); font-size:19px; max-width:680px; margin:0 auto 30px; }
+  .btn { display:inline-flex; align-items:center; gap:10px; background:var(--accent); color:#120d1f; font-weight:700; padding:14px 26px; border-radius:12px; font-size:17px; }
+  .btn:hover { background:#b9a2fc; }
+  .btn.ghost { background:transparent; color:var(--text); border:1px solid var(--border); margin-left:10px; }
+  .btn.ghost:hover { border-color:var(--accent); }
+  .meta { color:var(--text2); font-size:14px; margin-top:14px; }
+  .shot { margin:44px auto 0; max-width:980px; border-radius:16px; border:1px solid var(--border); box-shadow:0 30px 80px rgba(0,0,0,.55); display:block; width:100%; }
+  section { padding:56px 0; }
+  h2 { font-size:30px; margin:0 0 8px; letter-spacing:-.01em; }
+  .sub { color:var(--text2); margin:0 0 30px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:16px; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:22px; }
+  .card h3 { margin:0 0 6px; font-size:17px; }
+  .card p { margin:0; color:var(--text2); font-size:15px; }
+  .ico { width:38px; height:38px; border-radius:19px; background:rgba(167,139,250,.16); display:grid; place-items:center; margin-bottom:12px; font-size:19px; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  .two img { width:100%; border-radius:12px; border:1px solid var(--border); }
+  @media (max-width:760px) { .two { grid-template-columns:1fr; } nav { display:none; } .btn.ghost { margin:10px 0 0; } }
+  details { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:16px 20px; margin-bottom:10px; }
+  summary { cursor:pointer; font-weight:600; }
+  details p { color:var(--text2); margin:10px 0 0; }
+  footer { border-top:1px solid var(--border); padding:28px 0 40px; color:var(--text2); font-size:14px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="./"><img src="logo.png" alt="">Echoz</a>
+    <nav><a href="#features">Features</a><a href="#faq">FAQ</a><a href="https://github.com/proskilah/echoz">GitHub</a></nav>
+  </header>
+</div>
+
+<div class="hero">
+  <div class="wrap">
+    <img class="logo" src="logo.png" alt="Echoz logo">
+    <h1>Per-app volume control<br>for Windows, built for gaming</h1>
+    <p class="lead">Turn Spotify or Discord up and down with hotkeys <b>without leaving your game</b> — and without touching the game's own volume. Free and open source.</p>
+    <a class="btn" href="https://github.com/proskilah/echoz/releases/latest/download/Echoz.exe">⬇ Download Echoz for Windows</a>
+    <a class="btn ghost" href="https://github.com/proskilah/echoz">View on GitHub</a>
+    <div class="meta">Windows 10 / 11 · No installer · Updates itself · English &amp; Español</div>
+    <img class="shot" src="mixer.png" alt="Echoz mixer: per-app volume for Spotify, Discord and a game">
+  </div>
+</div>
+
+<section id="features">
+  <div class="wrap">
+    <h2>Everything you need while you play</h2>
+    <p class="sub">Works with every audio output, including SteelSeries Sonar and virtual cables.</p>
+    <div class="grid">
+      <div class="card"><div class="ico">🎚️</div><h3>Per-app volume hotkeys</h3><p>Pick an app with a key, then use your keyboard or headset volume keys to change only that app.</p></div>
+      <div class="card"><div class="ico">🎬</div><h3>Scenes</h3><p>Save every app's volume as “Match”, “Music” or “Stream” and switch them all with one key.</p></div>
+      <div class="card"><div class="ico">🎙️</div><h3>Microphone mute</h3><p>One hotkey mutes your mic system-wide, with an on-screen confirmation and a tray badge.</p></div>
+      <div class="card"><div class="ico">🦆</div><h3>Ducking</h3><p>When someone talks on Discord, your music lowers itself and comes back when they stop.</p></div>
+      <div class="card"><div class="ico">🎯</div><h3>Focus mode</h3><p>Mute everything except the app you're controlling — and restore it exactly as it was.</p></div>
+      <div class="card"><div class="ico">⏯️</div><h3>Media control</h3><p>Play/pause and skip in Spotify even when it isn't focused, with song notifications and album art.</p></div>
+      <div class="card"><div class="ico">⚡</div><h3>Auto-enable with games</h3><p>Echoz turns on when your game starts and pauses when it closes.</p></div>
+      <div class="card"><div class="ico">⌨️</div><h3>Smart while typing</h3><p>Pressing an app key in the middle of a chat message won't pop up the volume bar.</p></div>
+      <div class="card"><div class="ico">🖥️</div><h3>Overlay on your game's screen</h3><p>A clean Windows 11-style bar that never steals focus from your game.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap two">
+    <div><h2>Scenes</h2><p class="sub">One key to go from match to music.</p><img src="scenes.png" alt="Echoz scenes page" loading="lazy"></div>
+    <div><h2>Ducking</h2><p class="sub">Never miss a callout.</p><img src="ducking.png" alt="Echoz ducking: Discord lowers Spotify" loading="lazy"></div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <h2>FAQ</h2>
+    <p class="sub">&nbsp;</p>
+    <details><summary>Is Echoz free?</summary><p>Yes. Echoz is free and open source under the MIT license.</p></details>
+    <details><summary>Does it work with SteelSeries Sonar?</summary><p>Yes. Echoz controls apps on every active output device, so Spotify on “Sonar - Media” and Discord on “Sonar - Chat” are both found.</p></details>
+    <details><summary>Will my volume keys still change the Windows volume?</summary><p>Only while Echoz is paused. While it's active and an app is selected, the volume keys change that app only.</p></details>
+    <details><summary>The overlay doesn't show over my game.</summary><p>Games in exclusive fullscreen draw over everything. Switch the game to borderless / fullscreen windowed.</p></details>
+    <details><summary>Does Echoz interact with my games? Is it safe with anti-cheat?</summary><p>Echoz only changes Windows audio session volumes and listens for your hotkeys. It never reads or modifies game memory.</p></details>
+  </div>
+</section>
+
+<div class="wrap">
+  <footer>
+    <span>© proskilah · <a href="https://github.com/proskilah/echoz/blob/master/LICENSE">MIT License</a></span>
+    <span><a href="https://github.com/proskilah/echoz/releases">Releases</a> · <a href="https://github.com/proskilah/echoz/issues/new/choose">Report a bug</a> · <a href="https://github.com/proskilah">More projects</a></span>
+  </footer>
+</div>
+</body>
+</html>

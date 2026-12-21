@@ -69,6 +69,10 @@ class DisplayPage(QWidget):
         ss = ToggleSwitch(o["show_state"])
         ss.toggled.connect(lambda on: controller.update("osd", "show_state", on))
         card.lay.addWidget(SettingRow(tr("osd.show_state"), "", ss))
+        card.lay.addWidget(divider())
+        ht = ToggleSwitch(o.get("hide_while_typing", True))
+        ht.toggled.connect(lambda on: controller.update("osd", "hide_while_typing", on))
+        card.lay.addWidget(SettingRow(tr("osd.hide_typing"), tr("osd.hide_typing.d"), ht))
         lay.addWidget(card)
 
         # Avisos multimedia (cada uno es opcional)

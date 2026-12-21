@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://proskilah.github.io/echoz/sitemap.xml
