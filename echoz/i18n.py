@@ -145,7 +145,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "common.json": "Copia de Echoz",
         "mixer.auto_enable": "Activar Echoz al abrir esta app",
         "osd.hide_typing": "Modo escritura inteligente",
-        "osd.hide_typing.d": "Mientras escribes: si pulsas la tecla de una app, se selecciona sin mostrar la barra, y las flechas, Supr o Inicio sin Ctrl/Alt mueven el texto en vez de cambiar de canción o activar el focus. Moverse en los juegos (W A S D…) no cuenta como escribir.",
+        "osd.hide_typing.d": "Mientras escribes no sale la barra de volumen hasta que paras (las teclas de las apps las seleccionan igual), y las flechas, Supr o Inicio sin Ctrl/Alt mueven el texto en vez de cambiar de canción o activar el focus. Moverse en los juegos (W A S D…) no cuenta como escribir.",
     },
     "en": {
         "nav.mixer": "Mixer", "nav.hotkeys": "Hotkeys", "nav.ducking": "Ducking",
@@ -277,7 +277,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "common.json": "Echoz backup",
         "mixer.auto_enable": "Enable Echoz when this app opens",
         "osd.hide_typing": "Smart typing mode",
-        "osd.hide_typing.d": "While you type: an app's key selects it without showing the bar, and arrows, Delete or Home without Ctrl/Alt edit your text instead of skipping songs or toggling focus. Game movement (W A S D…) doesn't count as typing.",
+        "osd.hide_typing.d": "While you type, the volume bar stays hidden until you stop (app keys still select their app), and arrows, Delete or Home without Ctrl/Alt edit your text instead of skipping songs or toggling focus. Game movement (W A S D…) doesn't count as typing.",
     },
 }
 

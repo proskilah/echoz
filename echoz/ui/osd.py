@@ -268,6 +268,12 @@ class OsdWindow(QWidget):
         self.update()
         self._hide_timer.start(int(float(osd["duration"]) * 1000))
 
+    def hide_volume(self):
+        """Quita la barra de volumen si está visible (los demás avisos se quedan)."""
+        if self.isVisible() and self.data.get("kind") == "volume" and not self._fading_out:
+            self._hide_timer.stop()
+            self._fade_out()
+
     def _fade_out(self):
         self._fading_out = True
         self._anim.stop()

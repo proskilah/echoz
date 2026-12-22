@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.4.1
+- **Typing detection no longer flickers**: once Echoz notices you're typing, the volume bar stays hidden until you
+  stop (about 2.5 seconds), whatever letters you press. Escape or going back to moving in your game ends it.
+- The bar no longer flashes on the first letter of a message, and disappears if it was already on screen when you
+  start typing. Volume keys also change the volume without showing the bar while you type.
+
 ## 8.4.0
 - **New logo**: a slanted "E" whose three bars are like mixer levels, with the middle one in neon cyan — cleaner and
   easier to recognise in the taskbar and tray, still with a gaming feel.

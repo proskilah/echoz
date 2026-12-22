@@ -113,3 +113,109 @@ def test_new_logo_renders_all_sizes():
         mono = logo_pixmap(size, 1.0, mono=QColor("#5B5B6B"), wave_alpha=0.75).toImage()
         corner = mono.pixelColor(size // 2, 1)
         assert corner.alpha() > 0
+
+
+# -- 8.4.1: el estado de escritura se mantiene hasta parar ------------------------------------
+def _type(t, text, start, gap=0.2):
+    from echoz.core.typing_detect import TypingDetector
+    assert isinstance(t, TypingDetector)
+    started = 0
+    for i, ch in enumerate(text):
+        now = start + i * gap
+        started += bool(t.key(ord(ch), True, 0, now))
+        t.key(ord(ch), False, 0, now + 0.05)
+    return start + (len(text) - 1) * gap, started
+
+
+def test_typing_state_is_not_intermittent():
+    from echoz.core.typing_detect import TypingDetector
+    t = TypingDetector()
+    end, started = _type(t, "HOLA", 100.0)
+    assert started == 1
+    # Sigue escribiendo despacio y con letras "de juego" por medio: ni un hueco
+    now = end
+    for ch in "TE ESPERO DESDE LAS SEIS EN CASA":
+        now += 0.45
+        assert t.is_typing(now), ch
+        assert t.key(ord(ch), True, 0, now) is False
+        t.key(ord(ch), False, 0, now + 0.05)
+    assert t.is_typing(now + 0.5)
+    assert not t.is_typing(now + 4)                    # ha parado
+    # Vuelve a escribir tras una pausa: se detecta con dos teclas
+    _type(t, "YO", now + 5)
+    assert t.is_typing(now + 5.3)
+
+
+def test_typing_ends_when_back_to_the_game():
+    from echoz.core.typing_detect import TypingDetector
+    t = TypingDetector()
+    end, _ = _type(t, "HOLA", 100.0)
+    end, _ = _type(t, "WASD" * 8, end + 0.3)   # más de 6 s moviéndose
+    assert not t.is_typing(end)
+    t2 = TypingDetector()
+    end, _ = _type(t2, "HOLA", 100.0)
+    t2.key(0x1B, True, 0, end + 0.1)                       # Escape cierra el chat
+    assert not t2.is_typing(end + 0.2)
+
+
+def _pump(sec):
+    end = time.monotonic() + sec
+    while time.monotonic() < end:
+        QApplication.processEvents()
+        time.sleep(0.005)
+
+
+def test_no_bar_at_all_while_typing(tmp_path):
+    from echoz.ui.osd import OsdWindow
+    QApplication.instance() or QApplication([])
+    s = Settings(tmp_path / "s.json", tmp_path / "n.json").load()
+    s.pin_app("spotify", "Spotify")["hotkey"] = "S"
+    s.pin_app("discord", "Discord")["hotkey"] = "D"
+    s.data["suppress_keys"] = False
+    hk = HotkeyService()
+    hk.caret_fn = lambda: False
+    c = Controller(s, AudioService(lambda: FakeAudioBackend()), hk, MediaService())
+    osd = OsdWindow(s)
+    bars = []
+    c.osd.connect(lambda d: bars.append(d) if d["kind"] == "volume" else None)
+    c.osd.connect(osd.show_data)
+    c.osd_hide_volume.connect(osd.hide_volume)
+    c.start()
+    c.set_enabled(True, notify=False)
+    _pump(0.3)
+    try:
+        for ch in "SI DESDE LUEGO SI ESTAS DESPIERTO":     # empieza por S y está lleno de S y D
+            press(hk, ord(ch))
+            _pump(0.09)
+        press(hk, keys.VK_VOLUME_UP)
+        _pump(0.3)
+        assert bars == []
+        assert c.selected in ("spotify", "discord")        # las apps sí cambian
+        # Barra ya visible al empezar a escribir: se quita
+        _pump(2.8)
+        press(hk, keys.VK_VOLUME_UP)
+        _pump(0.2)
+        assert len(bars) == 1 and osd.isVisible()
+        for ch in "HOLI":
+            press(hk, ord(ch))
+        _pump(0.5)
+        assert not osd.isVisible()
+    finally:
+        c.shutdown()
+
+
+def test_switching_apps_quickly_is_not_a_word():
+    from echoz.core.typing_detect import TypingDetector
+    apps = {ord("O"), ord("S")}
+    t = TypingDetector()
+    t.key(ord("O"), True, 0, 100.0)
+    t.key(ord("S"), True, 0, 100.3)
+    assert not t.looks_like_word(100.31, apps)             # Opera y luego Spotify
+    t = TypingDetector()
+    for i, ch in enumerate("WAD"):                         # moviéndose
+        t.key(ord(ch), True, 0, 100 + i * 0.1)
+    assert not t.looks_like_word(100.15, apps)
+    t = TypingDetector()
+    t.key(ord("E"), True, 0, 100.0)
+    t.key(ord("S"), True, 0, 100.1)
+    assert t.looks_like_word(100.11, apps)                 # «es»
