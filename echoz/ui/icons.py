@@ -9,7 +9,9 @@ from __future__ import annotations
 import functools
 
 from PySide6.QtCore import QByteArray, QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QIcon, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
+from PySide6.QtGui import (
+    QColor, QIcon, QLinearGradient, QPainter, QPainterPath, QPixmap, QRadialGradient, QTransform,
+)
 from PySide6.QtSvg import QSvgRenderer
 
 from echoz.ui import theme
@@ -87,39 +89,63 @@ def icon(name: str, color: str | None = None, size: int = 18, stroke: float = 1.
 # Logo
 # ---------------------------------------------------------------------------
 
+def _pill(x: float, y: float, w: float, h: float) -> QPainterPath:
+    path = QPainterPath()
+    path.addRoundedRect(QRectF(x, y, w, h), min(w, h) / 2, min(w, h) / 2)
+    return path
+
+
+LOGO_TOP = "#5B21B6"      # índigo
+LOGO_MID = "#9333EA"      # violeta
+LOGO_END = "#DB2777"      # magenta
+LOGO_ACCENT = "#22D3EE"   # cian neón
+
+
 def paint_logo(p: QPainter, rect: QRectF, *, mono: QColor | None = None, wave_alpha: float = 1.0) -> None:
-    """Cuadrado redondeado con degradado violeta→rosa, un punto y tres ondas de eco."""
+    """Logo de Echoz: una «E» en cursiva sobre un cuadrado redondeado con degradado.
+
+    Las tres barras de la E son como los niveles de un mezclador; la del medio, más corta
+    y en cian, es el «volumen» que controlas. La inclinación le da el aire rápido/gamer.
+    mono: color plano (p. ej. gris en la bandeja cuando Echoz está en pausa).
+    """
     s = min(rect.width(), rect.height())
     r = QRectF(rect.x() + (rect.width() - s) / 2, rect.y() + (rect.height() - s) / 2, s, s)
     p.save()
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     p.setPen(Qt.PenStyle.NoPen)
+    box = QPainterPath()
+    box.addRoundedRect(r, s * 0.235, s * 0.235)
     if mono is not None:
-        p.setBrush(mono)
+        p.fillPath(box, mono)
     else:
         g = QLinearGradient(r.topLeft(), r.bottomRight())
-        g.setColorAt(0.0, QColor(theme.BRAND_A))
-        g.setColorAt(1.0, QColor(theme.BRAND_B))
-        p.setBrush(g)
-    p.drawRoundedRect(r, s * 0.26, s * 0.26)
+        g.setColorAt(0.0, QColor(LOGO_TOP))
+        g.setColorAt(0.5, QColor(LOGO_MID))
+        g.setColorAt(1.0, QColor(LOGO_END))
+        p.fillPath(box, g)
+        if s >= 32:
+            shine = QRadialGradient(QPointF(r.x() + s * 0.25, r.y() + s * 0.15), s * 0.8)
+            shine.setColorAt(0.0, QColor(255, 255, 255, 50))
+            shine.setColorAt(1.0, QColor(255, 255, 255, 0))
+            p.fillPath(box, shine)
 
-    cx, cy = r.x() + s * 0.30, r.y() + s * 0.5
-    white = QColor(255, 255, 255)
-    white.setAlphaF(wave_alpha)
-    p.setBrush(white)
-    dot = s * 0.085
-    p.drawEllipse(QPointF(cx, cy), dot, dot)
-    pen = QPen(white, max(1.0, s * 0.075), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
-    p.setBrush(Qt.BrushStyle.NoBrush)
-    for i, rad in enumerate((0.2, 0.33, 0.46)):
-        c = QColor(white)
-        c.setAlphaF(wave_alpha * (1.0 - i * 0.22))
-        pen.setColor(c)
-        p.setPen(pen)
-        rr = s * rad
-        if i == 2 and s < 20:
-            break   # a 16 px la tercera onda no cabe
-        p.drawArc(QRectF(cx - rr, cy - rr, rr * 2, rr * 2), -48 * 16, 96 * 16)
+    small = s < 28
+    th = s * (0.14 if small else 0.105)          # grosor de las barras (más gruesas en tamaños pequeños)
+    gap = s * (0.075 if small else 0.095)
+    total = 3 * th + 2 * gap
+    top = r.y() + (s - total) / 2
+    left = r.x() + s * 0.28
+    white = _pill(left, top, s * 0.45, th).united(_pill(left, top + 2 * (th + gap), s * 0.41, th))
+    white = white.united(_pill(left, top, th, total))
+    mid = _pill(left + th * 0.5, top + th + gap, s * 0.34 - th * 0.5, th)
+    c = r.center()
+    skew = QTransform().translate(c.x(), c.y()).shear(-0.15, 0).translate(-c.x(), -c.y())
+    fg = QColor(255, 255, 255)
+    fg.setAlphaF(wave_alpha)
+    p.fillPath(skew.map(white), fg)
+    acc = QColor(fg) if mono is not None else QColor(LOGO_ACCENT)
+    acc.setAlphaF(wave_alpha)
+    p.fillPath(skew.map(mid), acc)
     p.restore()
 
 

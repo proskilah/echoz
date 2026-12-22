@@ -24,6 +24,22 @@ log = logging.getLogger(__name__)
 SYSTEM_ID = "system"
 
 
+_GENERIC_DESCRIPTIONS = ("operating system", "application", "launcher", "host process", "setup")
+
+
+def nice_name(description: str | None, process_name: str) -> str:
+    """Nombre legible: la descripción del .exe si es útil; si no, el nombre del proceso.
+
+    Algunos .exe traen descripciones inútiles ("Microsoft® Windows® Operating System").
+    """
+    d = (description or "").replace("®", "").replace("™", "").replace("©", "").strip()
+    d = " ".join(d.split())
+    if d and len(d) <= 40 and not any(g in d.lower() for g in _GENERIC_DESCRIPTIONS):
+        return d
+    base = process_name[:-4] if process_name.lower().endswith(".exe") else process_name
+    return base[:1].upper() + base[1:]
+
+
 @dataclass
 class AppAudio:
     id: str
@@ -155,10 +171,7 @@ class WindowsAudioBackend(AudioBackend):
         except Exception:
             return f"pid{pid}", None, f"PID {pid}"
         app_id = app_id_from_name(pname)
-        nice = win32.file_description(exe) if exe else None
-        if not nice or len(nice) > 40:
-            nice = pname[:-4] if pname.lower().endswith(".exe") else pname
-            nice = nice[:1].upper() + nice[1:]
+        nice = nice_name(win32.file_description(exe) if exe else None, pname)
         self._proc_cache[pid] = (ctime, app_id, exe, nice)
         return app_id, exe, nice
 

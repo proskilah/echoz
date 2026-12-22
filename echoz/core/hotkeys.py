@@ -34,6 +34,10 @@ log = logging.getLogger(__name__)
 WATCHDOG_MS = 10_000
 
 
+# Teclas de edición: si estás escribiendo, son para el texto (mover el cursor, borrar…)
+EDITING_VKS = frozenset([0x08, 0x09, 0x0D, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2E])
+
+
 @dataclass(frozen=True)
 class HotkeyEntry:
     action: str
@@ -54,6 +58,8 @@ class HotkeyService(QObject):
         self._suppressed: set[int] = set()
         self.last_event = 0.0
         self.typing = TypingDetector()
+        self.typing_guard = True                 # ver _belongs_to_text
+        self.caret_fn = win32.caret_active       # ¿hay un cursor de texto en la ventana activa?
 
     # Interfaz común ----------------------------------------------------------
     def set_table(self, table: dict[keys.Binding, HotkeyEntry]) -> None:
@@ -103,6 +109,8 @@ class HotkeyService(QObject):
         entry = self._table.get(keys.Binding(vk, mods))
         if entry is None:
             return False
+        if self._belongs_to_text(entry, vk, mods):
+            return False
         is_repeat = vk in self._down
         self._down.add(vk)
         if not is_repeat or entry.repeat:
@@ -111,6 +119,20 @@ class HotkeyService(QObject):
             self._suppressed.add(vk)
             return True
         return False
+
+
+    def _belongs_to_text(self, entry: HotkeyEntry, vk: int, mods: int) -> bool:
+        """Flechas, Supr, Inicio… sin modificadores asignadas a un atajo: mientras escribes
+        (en un chat, en Discord…) se dejan para el texto en vez de saltar de canción o
+        activar el modo focus. Activar/pausar Echoz funciona siempre."""
+        if not self.typing_guard or mods or vk not in EDITING_VKS or entry.action == "toggle":
+            return False
+        if self.typing.is_typing(time.monotonic()):
+            return True
+        try:
+            return bool(self.caret_fn())
+        except Exception:
+            return False
 
 
 class WindowsHotkeyService(HotkeyService):

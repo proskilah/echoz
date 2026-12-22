@@ -1,5 +1,19 @@
 # Changelog
 
+## 8.4.0
+- **New logo**: a slanted "E" whose three bars are like mixer levels, with the middle one in neon cyan — cleaner and
+  easier to recognise in the taskbar and tray, still with a gaming feel.
+- **Smart typing mode** (replaces "hide the bar while typing", same switch): while you type, arrows, Delete, Home,
+  End… bound without Ctrl/Alt are left to your text instead of skipping songs or toggling focus mode. Toggle
+  (Insert) always works.
+- **Automatic updates wait for a pause**: Echoz installs an update only after a minute without key presses, so it
+  never restarts in the middle of a match.
+- Fixed: "Task was destroyed but it is pending!" errors in the log when closing Echoz.
+- Fixed: the `.exe` properties showed version 8.1.0; the file version now always matches the app.
+- Windows components (TextInputHost…) no longer appear in "Seen before", and apps with a generic description
+  ("Microsoft® Windows® Operating System") show their real name. Popular games pinned by name show a proper name
+  (e.g. "Counter-Strike 2" instead of "cs2").
+
 ## 8.3.2
 - Fixed: after an automatic update, the new version failed to start with "Failed to load Python DLL … _MEIxxxx
   \python312.dll". It inherited PyInstaller variables pointing to the old version's (already deleted) temporary
