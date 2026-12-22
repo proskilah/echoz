@@ -29,6 +29,10 @@ jobs:
         run: pytest -q
       - name: Compilar Echoz.exe
         run: pyinstaller --noconfirm echoz.spec
+      - name: Probar el reinicio tras actualizar (exe real)
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python tools/check_frozen_restart.py dist/Echoz.exe
       - uses: actions/upload-artifact@v4
         with:
           name: Echoz
