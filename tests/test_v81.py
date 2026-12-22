@@ -270,3 +270,30 @@ def test_settings_updates_card(tmp_path, monkeypatch):
     assert not card.install_btn.isHidden() and "99.0.0" in card.install_btn.text()
     w.updates.up_to_date.emit()
     assert card.install_btn.isHidden()
+
+
+def test_check_now_button_works_like_the_real_app(tmp_path, monkeypatch):
+    """Como en app.py: el actualizador se pasa al crear la ventana, sin reconstruirla después."""
+    monkeypatch.setenv("ECHOZ_DATA_DIR", str(tmp_path))
+    qa = app()
+    from echoz.core.updates import Updater
+    from echoz.ui.main_window import MainWindow, apply_theme
+    from echoz.ui.osd import OsdWindow
+    c, _ = _controller(tmp_path)
+    apply_theme(qa, c.settings)
+    u = Updater()
+    calls = []
+    monkeypatch.setattr(u, "check", lambda: (calls.append(1), u.checking.emit()))
+    w = MainWindow(c, OsdWindow(c.settings), qa.quit, updates=u)
+    card = w.pages["settings"].updates_card
+    assert card.check_btn.isEnabled()
+    card.check_btn.click()
+    assert calls == [1]
+    u.up_to_date.emit()
+    assert "8." in card.status.text()
+    # Tras reconstruir la ventana (cambio de idioma) sigue funcionando
+    c.update("", "language", "en")
+    qa.processEvents()
+    w.build()
+    w.pages["settings"].updates_card.check_btn.click()
+    assert calls == [1, 1]

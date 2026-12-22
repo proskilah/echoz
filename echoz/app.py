@@ -126,18 +126,18 @@ def main(argv=None) -> int:
         tray.hide()
         app.quit()
 
-    window = MainWindow(controller, osd, quit_app)
+    from PySide6.QtCore import QTimer
+    from echoz.core.updates import Updater, can_self_update
+    from echoz.i18n import tr
+    updater = Updater(app)
+
+    window = MainWindow(controller, osd, quit_app, updates=updater)
     tray = Tray(controller, window.bring_to_front, quit_app)
     window.tray = tray
     tray.show()
     provider().changed.connect(lambda _id: (tray.force_refresh(), controller.state_changed.emit()))
 
     # Actualizaciones automáticas desde GitHub
-    from PySide6.QtCore import QTimer
-    from echoz.core.updates import Updater, can_self_update
-    from echoz.i18n import tr
-    updater = Updater(app)
-    window.updates = updater
     state = {"auto": False}
 
     def check_now(auto=False):

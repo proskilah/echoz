@@ -71,7 +71,7 @@ class Toast(QLabel):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, controller, osd_window, quit_app):
+    def __init__(self, controller, osd_window, quit_app, updates=None):
         super().__init__()
         self.c = controller
         self.osd_window = osd_window
@@ -83,7 +83,9 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(QSize(980, 640))
         self.resize(1180, 780)
         self.capture = CaptureManager(controller, self)
-        self.updates = None
+        # El actualizador tiene que existir ANTES de construir las páginas: si no, la tarjeta
+        # de Ajustes se creaba sin él y el botón "Buscar ahora" quedaba desactivado (8.1–8.3.0).
+        self.updates = updates
         self.build()
         controller.settings_changed.connect(self._settings_changed)
 
