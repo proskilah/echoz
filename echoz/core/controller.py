@@ -24,6 +24,16 @@ from echoz.i18n import tr
 
 log = logging.getLogger(__name__)
 
+# Nombres bonitos para apps conocidas cuando nunca se han visto sonar (fijadas por nombre)
+KNOWN_NAMES = {
+    "cs2": "Counter-Strike 2", "valorant": "VALORANT", "valorant-win64-shipping": "VALORANT",
+    "r5apex": "Apex Legends", "fortniteclient-win64-shipping": "Fortnite", "leagueclient": "League of Legends",
+    "league of legends": "League of Legends", "overwatch": "Overwatch 2", "rocketleague": "Rocket League",
+    "gta5": "GTA V", "dota2": "Dota 2", "minecraft": "Minecraft", "javaw": "Minecraft",
+    "discord": "Discord", "spotify": "Spotify", "opera": "Opera GX", "chrome": "Google Chrome",
+    "msedge": "Microsoft Edge", "firefox": "Firefox", "obs64": "OBS Studio", "steam": "Steam",
+}
+
 
 class Controller(QObject):
     state_changed = Signal()          # activo / app / focus
@@ -107,6 +117,8 @@ class Controller(QObject):
         hist = self.history.name(app_id)
         if hist:
             return hist
+        if app_id in KNOWN_NAMES:
+            return KNOWN_NAMES[app_id]
         if cfg:
             return cfg["name"]
         return app_id[:1].upper() + app_id[1:]
@@ -261,6 +273,7 @@ class Controller(QObject):
             for sc in self.settings["scenes"]:
                 if sc.get("hotkey"):
                     add(sc["hotkey"], HotkeyEntry("scene:" + sc["id"], sup))
+        self.hotkeys.typing_guard = bool(self.settings["osd"].get("hide_while_typing", True))
         self.hotkeys.set_table(table)
 
     def _on_hotkey(self, action: str, repeat: bool):
@@ -358,7 +371,7 @@ class Controller(QObject):
 
     def _commit(self, what: str):
         self.settings.save()
-        if what in ("hotkeys", "apps", "suppress_keys", "scenes"):
+        if what in ("hotkeys", "apps", "suppress_keys", "scenes", "osd"):
             self.rebuild_hotkeys()
         if what == "ducking":
             self.audio.set_ducking(self.settings["ducking"])

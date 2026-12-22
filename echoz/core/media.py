@@ -79,9 +79,31 @@ class MediaService(QObject):
         self._thread.start()
 
     def stop(self):
-        if self._loop:
-            self._loop.call_soon_threadsafe(self._loop.stop)
+        """Para el vigilante y el bucle sin dejar tareas a medias (antes salía
+        "Task was destroyed but it is pending!" en el registro al cerrar)."""
+        self._watch = False
+        loop = self._loop
+        if loop is None:
+            return
+
+        async def _shutdown():
+            task = self._watch_task
+            if task is not None and not task.done():
+                task.cancel()
+                try:
+                    await task
+                except BaseException:
+                    pass
+
+        try:
+            asyncio.run_coroutine_threadsafe(_shutdown(), loop).result(timeout=1.5)
+        except Exception:
+            pass
+        loop.call_soon_threadsafe(loop.stop)
+        if self._thread:
+            self._thread.join(1.5)
         self._thread = None
+        self._loop = None
 
     def _submit(self, coro):
         if self._loop is None:

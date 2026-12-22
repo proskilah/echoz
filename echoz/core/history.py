@@ -18,7 +18,10 @@ from echoz import paths
 
 log = logging.getLogger(__name__)
 
-IGNORED = {"system", "echoz", "python", "pythonw", "audiodg", "svchost", "explorer"}
+IGNORED = {"system", "echoz", "python", "pythonw", "audiodg", "svchost", "explorer",
+           # Componentes de Windows que a veces abren una sesión de audio sin ser "apps"
+           "textinputhost", "shellexperiencehost", "startmenuexperiencehost", "searchhost",
+           "searchapp", "lockapp", "systemsettings", "applicationframehost", "runtimebroker"}
 LAST_SEEN_RESOLUTION = 3600   # no reescribir el archivo más de una vez por hora por app
 
 
@@ -32,7 +35,7 @@ class AppHistory:
             if self.path.exists():
                 data = json.loads(self.path.read_text(encoding="utf-8"))
                 if isinstance(data, dict):
-                    self.apps = {k: v for k, v in data.items() if isinstance(v, dict) and k}
+                    self.apps = {k: v for k, v in data.items() if isinstance(v, dict) and self.trackable(k)}
         except Exception:
             log.exception("apps.json dañado; se empieza de cero")
             self.apps = {}

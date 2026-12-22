@@ -20,6 +20,8 @@ from echoz.i18n import set_language
 
 log = logging.getLogger("echoz")
 
+IDLE_BEFORE_UPDATE = 60.0   # segundos sin pulsar teclas antes de instalar una actualización automática
+
 
 def setup_logging(debug=False):
     handler = RotatingFileHandler(paths.log_file(), maxBytes=512_000, backupCount=2, encoding="utf-8")
@@ -153,8 +155,17 @@ def main(argv=None) -> int:
 
     def on_ready(version):
         if state["auto"] and settings["auto_update"]:
-            tray.showMessage(tr("update.title"), tr("update.installing", v=version), icons.logo_icon(), 3000)
-            QTimer.singleShot(3000, lambda: updater.install_and_restart(quit_app, minimized=not window.isVisible()))
+            install_when_idle(version)
+
+    def install_when_idle(version):
+        # No reiniciar Echoz en mitad de una partida: esperar a 1 min sin tocar el teclado
+        import time as _time
+        idle = _time.monotonic() - (hotkeys.last_event or 0.0)
+        if hotkeys.last_event and idle < IDLE_BEFORE_UPDATE:
+            QTimer.singleShot(30_000, lambda: install_when_idle(version))
+            return
+        tray.showMessage(tr("update.title"), tr("update.installing", v=version), icons.logo_icon(), 3000)
+        QTimer.singleShot(3000, lambda: updater.install_and_restart(quit_app, minimized=not window.isVisible()))
 
     updater.available.connect(on_available)
     updater.ready.connect(on_ready)
