@@ -637,7 +637,11 @@ class Controller(QObject):
 
     def _show_pending_bar(self):
         data, self._bar_pending = self._bar_pending, None
-        if data is None or self.is_typing() or self.hotkeys.typing.text_since(self._bar_since):
+        if data is None or self.is_typing():
+            return
+        binds = [keys.Binding.parse(a.get("hotkey")) for a in self.settings["apps"]]
+        app_keys = {b.vk for b in binds if b and not b.mods}
+        if self.hotkeys.typing.looks_like_word(self._bar_since, app_keys):
             return
         self.osd.emit(data)
 

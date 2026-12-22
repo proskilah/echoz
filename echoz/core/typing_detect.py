@@ -34,6 +34,8 @@ TYPING_VKS = frozenset(
 )
 # Teclas que se usan mucho jugando: por sí solas no indican que se escribe
 GAMING_VKS = frozenset([ord(c) for c in "WASDQERFCXZGVBT123456"] + [0x20])
+MOVEMENT_VKS = frozenset([ord(c) for c in "WASD"] + [0x20])
+NEAR = 0.6            # segundos antes de la tecla de app en los que otra letra indica una palabra
 
 
 class TypingDetector:
@@ -81,6 +83,15 @@ class TypingDetector:
             self._until = now + HOLD
         return found
 
-    def text_since(self, since: float) -> bool:
-        """¿Se ha pulsado alguna tecla claramente de texto después de ese momento?"""
-        return any(t > since and vk not in GAMING_VKS for t, vk in list(self._events))
+    def looks_like_word(self, since: float, app_keys=frozenset()) -> bool:
+        """¿La tecla de app pulsada en «since» parece parte de una palabra?
+
+        Sí, si justo antes o después hay otra letra que no sea de moverse. Antes no
+        cuentan las teclas de otras apps: pulsar O y luego S es cambiar de app dos veces.
+        """
+        for t, vk in list(self._events):
+            if vk in MOVEMENT_VKS:
+                continue
+            if t > since or (since - NEAR <= t and vk not in app_keys):
+                return True
+        return False

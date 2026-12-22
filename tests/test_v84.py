@@ -202,3 +202,20 @@ def test_no_bar_at_all_while_typing(tmp_path):
         assert not osd.isVisible()
     finally:
         c.shutdown()
+
+
+def test_switching_apps_quickly_is_not_a_word():
+    from echoz.core.typing_detect import TypingDetector
+    apps = {ord("O"), ord("S")}
+    t = TypingDetector()
+    t.key(ord("O"), True, 0, 100.0)
+    t.key(ord("S"), True, 0, 100.3)
+    assert not t.looks_like_word(100.31, apps)             # Opera y luego Spotify
+    t = TypingDetector()
+    for i, ch in enumerate("WAD"):                         # moviéndose
+        t.key(ord(ch), True, 0, 100 + i * 0.1)
+    assert not t.looks_like_word(100.15, apps)
+    t = TypingDetector()
+    t.key(ord("E"), True, 0, 100.0)
+    t.key(ord("S"), True, 0, 100.1)
+    assert t.looks_like_word(100.11, apps)                 # «es»
