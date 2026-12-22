@@ -290,7 +290,7 @@ def test_app_key_while_typing_selects_without_bar(ctx):
     pump()
     assert c.selected == "spotify"                   # cambia de app igual
     assert not [o for o in osd if o["kind"] == "volume"]
-    time.sleep(1.6)                                  # ya no escribe: la tecla sola sí avisa
+    time.sleep(2.7)                                  # ya no escribe: la tecla sola sí avisa
     press(hk, ord("D"))
     pump()
     assert c.selected == "discord" and osd[-1]["kind"] == "volume"

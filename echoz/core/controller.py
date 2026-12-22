@@ -14,7 +14,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QTimer, Signal
 
 from echoz.config import MAX_SCENES, Settings, sanitize, scene_id
-from echoz.core import autostart, keys, win32
+from echoz.core import autostart, keys
 from echoz.core.audio import SYSTEM_ID, AppAudio
 from echoz.core.audio_service import AudioService
 from echoz.core.history import AppHistory
@@ -35,6 +35,9 @@ KNOWN_NAMES = {
 }
 
 
+SELECT_BAR_DELAY_MS = 180
+
+
 class Controller(QObject):
     state_changed = Signal()          # activo / app / focus
     apps_changed = Signal()           # lista de apps de audio
@@ -42,6 +45,7 @@ class Controller(QObject):
     levels = Signal(dict)
     ducking_state = Signal(float, bool, float)
     osd = Signal(dict)                # petición para el OSD
+    osd_hide_volume = Signal()        # quitar la barra de volumen si está en pantalla
     settings_changed = Signal(str)    # sección cambiada
     hook_health = Signal(bool)
     capture_done = Signal(str)
@@ -76,6 +80,7 @@ class Controller(QObject):
         hotkeys.triggered.connect(self._on_hotkey)
         hotkeys.captured.connect(self._on_captured)
         hotkeys.health.connect(self._on_health)
+        hotkeys.typing_started.connect(self._on_typing_started)
         media.track.connect(self._on_track)
         media.playback.connect(self._on_playback)
         media.done.connect(self._on_media_done)
@@ -84,6 +89,14 @@ class Controller(QObject):
         self._capture_timer = QTimer(self)
         self._capture_timer.setSingleShot(True)
         self._capture_timer.timeout.connect(self.cancel_capture)
+
+        # Barra al elegir app con una tecla: espera un instante por si es el inicio de una palabra
+        self._bar_pending: dict | None = None
+        self._bar_since = 0.0
+        self._bar_timer = QTimer(self)
+        self._bar_timer.setSingleShot(True)
+        self._bar_timer.setInterval(SELECT_BAR_DELAY_MS)
+        self._bar_timer.timeout.connect(self._show_pending_bar)
 
     # -- Ciclo de vida -------------------------------------------------------
     def start(self):
@@ -589,26 +602,50 @@ class Controller(QObject):
         now = time.monotonic()
         if t.is_typing(now):
             return True
-        # El cursor de texto solo se consulta si hubo teclas recientes (es una llamada a Windows)
-        return t.is_typing(now, caret=True) and win32.caret_active()
+        # Primero el cursor y luego el detector: un resultado positivo deja el estado fijado
+        try:
+            caret = bool(self.hotkeys.caret_fn())
+        except Exception:
+            caret = False
+        return caret and t.is_typing(now, caret=True)
 
     def _on_volume(self, app_id: str, vol: float, muted: bool, origin: str):
         a = self.apps.get(app_id)
         if a:
             a.volume, a.muted = vol, muted
         self.volume_changed.emit(app_id, vol, muted)
-        if origin == "select" and self.is_typing():
-            return          # se cambió de app escribiendo: sin barra, para no molestar
         if origin in ("hotkey", "select"):
-            self.osd.emit({"kind": "volume", "app": app_id, "name": self.app_name(app_id),
-                           "volume": vol, "muted": muted})
+            self._volume_bar({"kind": "volume", "app": app_id, "name": self.app_name(app_id),
+                              "volume": vol, "muted": muted}, origin)
 
     def _on_missing(self, app_id: str, origin: str):
-        if origin == "select" and self.is_typing():
-            return
         if origin in ("hotkey", "select"):
-            self.osd.emit({"kind": "volume", "app": app_id, "name": self.app_name(app_id),
-                           "volume": None, "muted": False, "detail": tr("osd.missing")})
+            self._volume_bar({"kind": "volume", "app": app_id, "name": self.app_name(app_id),
+                              "volume": None, "muted": False, "detail": tr("osd.missing")}, origin)
+
+    def _volume_bar(self, data: dict, origin: str):
+        """Muestra la barra de volumen, salvo mientras se escribe."""
+        self._bar_timer.stop()
+        self._bar_pending = None
+        if self.is_typing():
+            return
+        if origin == "select" and self.settings["osd"].get("hide_while_typing", True):
+            self._bar_pending, self._bar_since = data, time.monotonic()
+            self._bar_timer.start()
+            return
+        self.osd.emit(data)
+
+    def _show_pending_bar(self):
+        data, self._bar_pending = self._bar_pending, None
+        if data is None or self.is_typing() or self.hotkeys.typing.text_since(self._bar_since):
+            return
+        self.osd.emit(data)
+
+    def _on_typing_started(self):
+        if self.settings["osd"].get("hide_while_typing", True):
+            self._bar_timer.stop()
+            self._bar_pending = None
+            self.osd_hide_volume.emit()
 
     def _media_target(self) -> str | None:
         t = self.settings["media"]["target"]

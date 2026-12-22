@@ -112,6 +112,7 @@ def main(argv=None) -> int:
 
     osd = OsdWindow(settings)
     controller.osd.connect(osd.show_data)
+    controller.osd_hide_volume.connect(osd.hide_volume)
 
     # Iconos: pasar la ruta del .exe de cada app (sonando ahora o vista antes)
     from echoz.ui.app_icons import provider

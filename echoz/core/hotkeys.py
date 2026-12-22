@@ -49,6 +49,7 @@ class HotkeyService(QObject):
     triggered = Signal(str, bool)   # acción, es_repeticion
     captured = Signal(str)          # binding capturado, "" si se canceló
     health = Signal(bool)           # hook instalado correctamente
+    typing_started = Signal()       # se acaba de detectar que el usuario escribe
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -89,7 +90,8 @@ class HotkeyService(QObject):
         self.last_event = time.monotonic()
         if vk in keys.MODIFIER_VKS:
             return False
-        self.typing.key(vk, down, mods, self.last_event)
+        if self.typing.key(vk, down, mods, self.last_event):
+            self.typing_started.emit()
         if not down:
             self._down.discard(vk)
             if vk in self._suppressed:
