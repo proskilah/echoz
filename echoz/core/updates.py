@@ -49,6 +49,32 @@ def current_exe() -> Path:
     return Path(sys.executable).resolve()
 
 
+def clean_env(env: dict | None = None, meipass: str | None = None) -> dict:
+    """Entorno para lanzar el Echoz.exe nuevo como un programa independiente.
+
+    El .exe de PyInstaller (onefile) deja variables como _PYI_APPLICATION_HOME_DIR o
+    _MEIPASS2 que apuntan a SU carpeta temporal (_MEIxxxx). Si el .exe nuevo las hereda,
+    cree ser un proceso hijo e intenta cargar python312.dll de esa carpeta, que ya se ha
+    borrado al cerrar la versión vieja: "Failed to load Python DLL". Se quitan esas
+    variables y cualquier ruta que apunte a la carpeta temporal.
+    """
+    env = dict(os.environ if env is None else env)
+    meipass = meipass if meipass is not None else getattr(sys, "_MEIPASS", None)
+    out = {}
+    for k, v in env.items():
+        if k.upper().startswith(("_PYI", "_MEI")):
+            continue
+        if meipass and meipass.lower() in str(v).lower():
+            if k.upper() == "PATH":
+                sep = ";" if ";" in v else os.pathsep
+                v = sep.join(p for p in v.split(sep) if p and meipass.lower() not in p.lower())
+            else:
+                continue
+        out[k] = v
+    out["PYINSTALLER_RESET_ENVIRONMENT"] = "1"   # PyInstaller >= 6.9: arrancar como proceso nuevo
+    return out
+
+
 def build_swap_script(pid: int, new_exe: Path, exe: Path, args: str = "") -> str:
     """Script .cmd que espera al cierre de Echoz, reemplaza el .exe y lo reinicia."""
     return f"""@echo off
@@ -184,7 +210,7 @@ class Updater(QObject):
             enc = "mbcs" if sys.platform == "win32" else "utf-8"   # cmd.exe lee la página de códigos ANSI
             script.write_text(build_swap_script(os.getpid(), self.downloaded, current_exe(), args), encoding=enc)
             flags = 0x08000000 | 0x00000200   # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP
-            subprocess.Popen(["cmd.exe", "/c", str(script)], creationflags=flags, close_fds=True)
+            subprocess.Popen(["cmd.exe", "/c", str(script)], creationflags=flags, close_fds=True, env=clean_env())
             log.info("Actualizando a %s", self.latest.get("version") if self.latest else "?")
             quit_app()
             return True

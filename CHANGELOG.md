@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.3.2
+- Fixed: after an automatic update, the new version failed to start with "Failed to load Python DLL … _MEIxxxx
+  \python312.dll". It inherited PyInstaller variables pointing to the old version's (already deleted) temporary
+  folder. The new `Echoz.exe` is now started with a clean environment. CI now checks this with the real compiled
+  `.exe`.
+
 ## 8.3.1
 - Fixed: the **Check now** button in Settings → Updates did nothing (since 8.1). The updater was attached to the
   window after the Settings page had been built, so the button stayed disabled. Automatic update checks were not

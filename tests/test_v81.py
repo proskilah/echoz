@@ -297,3 +297,15 @@ def test_check_now_button_works_like_the_real_app(tmp_path, monkeypatch):
     w.build()
     w.pages["settings"].updates_card.check_btn.click()
     assert calls == [1, 1]
+
+
+def test_clean_env_for_new_exe():
+    from echoz.core.updates import clean_env
+    mei = r"C:\Users\x\AppData\Local\Temp\_MEI12345"
+    env = {"PATH": mei + r";C:\Windows;" + mei + r"\PySide6", "_PYI_APPLICATION_HOME_DIR": mei,
+           "_PYI_ARCHIVE_FILE": r"C:\Echoz.exe", "_PYI_PARENT_PROCESS_LEVEL": "1", "_MEIPASS2": mei,
+           "QT_PLUGIN_PATH": mei + r"\PySide6\plugins", "USERPROFILE": r"C:\Users\x"}
+    out = clean_env(env, mei)
+    assert out["PATH"] == r"C:\Windows"
+    assert out["USERPROFILE"] == r"C:\Users\x" and out["PYINSTALLER_RESET_ENVIRONMENT"] == "1"
+    assert not [k for k in out if k.startswith(("_PYI", "_MEI")) or k == "QT_PLUGIN_PATH"]
