@@ -19,6 +19,7 @@ from PySide6.QtCore import QObject, Signal
 
 from echoz.core.audio import SYSTEM_ID, AppAudio, AudioBackend
 from echoz.core.ducking import DuckingEngine, DuckingParams
+from echoz.core.recovery import RecoveryStore
 
 log = logging.getLogger(__name__)
 
@@ -56,7 +57,7 @@ class AudioService(QObject):
     status = Signal(str)                         # "ok" | "error"
     mic_changed = Signal(object, str)            # muted (None = sin micrófono), origen
 
-    def __init__(self, backend_factory, parent=None):
+    def __init__(self, backend_factory, store: RecoveryStore | None = None, parent=None):
         super().__init__(parent)
         self._factory = backend_factory
         self._q: queue.Queue = queue.Queue()
@@ -69,6 +70,12 @@ class AudioService(QObject):
         self._engine = DuckingEngine()
         self._apps: dict[str, AppAudio] = {}
         self._mic: bool | None | object = _UNKNOWN
+        # Cambios temporales nuestros que hay que deshacer cuando la app vuelva a aparecer
+        self._store = store or RecoveryStore()
+        self._owed_volume: dict[str, tuple[float, float]] = {}
+        self._owed_unmute: set[str] = set()
+        self._saved: tuple = ({}, set())
+        self._saved_at = 0.0
 
     # -- API pública (cualquier hilo) --------------------------------------
     def start(self):
@@ -132,6 +139,8 @@ class AudioService(QObject):
             return None
 
     def _run(self):
+        self._owed_volume, self._owed_unmute = self._store.load()
+        self._saved = (dict(self._owed_volume), set(self._owed_unmute))
         backend = self._make_backend()
         failures = 0
         last_refresh = 0.0
@@ -208,15 +217,81 @@ class AudioService(QObject):
         apps = backend.refresh()
         old = {a.id: a.signature() for a in self._apps.values()}
         self._apps = {a.id: a for a in apps}
-        if self._focus_keep is not None:
-            self._apply_focus(backend)
+        reduce_to = float(self._duck_settings.get("reduce_to", 0.3))
         for gone in set(old) - set(self._apps):
+            # Windows recordará el volumen bajado o el silencio: se lo debemos para cuando vuelva
+            if gone in self._engine.base:
+                self._owed_volume[gone] = (self._engine.base[gone], reduce_to)
+            if gone in self._focus_muted:
+                self._owed_unmute.add(gone)
             self._engine.forget(gone)
             self._focus_muted.discard(gone)
+        self._pay_back(backend)
+        if self._focus_keep is not None:
+            self._apply_focus(backend)
+        # Hacia fuera, el volumen de cada app es el del usuario, no el bajado por el ducking
+        for app_id, base in self._engine.base.items():
+            if app_id in self._apps:
+                self._apps[app_id].volume = base
+        self._remember()
         if emit and old != {a.id: a.signature() for a in apps}:
             self.apps_changed.emit(apps)
         if emit:
             self._poll_mic(backend)
+
+    def _pay_back(self, backend):
+        """Devuelve su volumen y su sonido a las apps que se quedaron a medias."""
+        for app_id in [a for a in self._owed_volume if a in self._apps]:
+            base, reduce_to = self._owed_volume.pop(app_id)
+            a = self._apps[app_id]
+            # Solo si sigue donde la dejamos: si no, el usuario ya lo cambió por su cuenta
+            if base * reduce_to - 0.02 <= a.volume < base - 0.005:
+                log.info("Volumen de %s recuperado: %d%% -> %d%%", app_id, round(a.volume * 100), round(base * 100))
+                backend.set_volume(app_id, base)
+                a.volume = base
+        for app_id in [a for a in self._owed_unmute if a in self._apps]:
+            self._owed_unmute.discard(app_id)
+            a = self._apps[app_id]
+            if not a.muted:
+                continue
+            if self._focus_keep is not None:
+                self._focus_muted.add(app_id)       # sigue el modo focus: se quitará al salir de él
+            else:
+                log.info("Sonido de %s recuperado", app_id)
+                backend.set_mute(app_id, False)
+                a.muted = False
+
+    def _remember(self, force=False):
+        """Guarda en disco lo que haya que deshacer si Echoz no llega a cerrarse bien."""
+        reduce_to = float(self._duck_settings.get("reduce_to", 0.3))
+        volumes = dict(self._owed_volume)
+        volumes.update({a: (round(v, 4), reduce_to) for a, v in self._engine.base.items()})
+        muted = self._owed_unmute | self._focus_muted
+        if (volumes, muted) == self._saved:
+            return
+        now = time.monotonic()
+        same_apps = volumes.keys() == self._saved[0].keys() and muted == self._saved[1]
+        if same_apps and not force and now - self._saved_at < 1.0:
+            return                                  # arrastrando el volumen: como mucho 1 vez/s
+        self._store.save(volumes, muted)
+        self._saved, self._saved_at = (volumes, muted), now
+
+    def _user_state(self, backend, app_id):
+        """(volumen del usuario, silenciada): sin la bajada temporal del ducking."""
+        st = backend.get_volume(app_id)
+        if st is None:
+            return None
+        return self._engine.base.get(app_id, st[0]), st[1]
+
+    def _set_user_volume(self, backend, app_id, vol: float) -> bool:
+        """Cambia el volumen del usuario; si el ducking la está bajando, sigue bajada."""
+        vol = max(0.0, min(1.0, float(vol)))
+        applied = vol
+        if app_id in self._engine.base:
+            applied = vol * self._engine.multiplier
+            self._engine.base[app_id] = vol
+            self._engine.applied[app_id] = applied
+        return backend.set_volume(app_id, applied)
 
     def _poll_mic(self, backend, origin="poll"):
         try:
@@ -240,15 +315,15 @@ class AudioService(QObject):
             if not self._ensure_app(backend, app_id):
                 self.app_missing.emit(app_id, origin)
                 return
-            st = backend.get_volume(app_id)
+            st = self._user_state(backend, app_id)
             if st is None:
                 self._do_refresh(backend)
-                st = backend.get_volume(app_id)
+                st = self._user_state(backend, app_id)
                 if st is None:
                     self.app_missing.emit(app_id, origin)
                     return
             new = step_volume(st[0], up, step_pct)
-            backend.set_volume(app_id, new)
+            self._set_user_volume(backend, app_id, new)
             muted = st[1]
             if up and muted:
                 backend.set_mute(app_id, False)  # subir volumen quita el silencio
@@ -257,8 +332,8 @@ class AudioService(QObject):
             self.volume_changed.emit(app_id, new, muted, origin)
         elif kind == "set":
             _, app_id, vol, origin = cmd
-            if self._ensure_app(backend, app_id) and backend.set_volume(app_id, vol):
-                st = backend.get_volume(app_id) or (vol, False)
+            if self._ensure_app(backend, app_id) and self._set_user_volume(backend, app_id, vol):
+                st = self._user_state(backend, app_id) or (vol, False)
                 self._update_cached(app_id, st[0], st[1])
                 self.volume_changed.emit(app_id, st[0], st[1], origin)
         elif kind == "mute":
@@ -266,7 +341,7 @@ class AudioService(QObject):
             if not self._ensure_app(backend, app_id):
                 self.app_missing.emit(app_id, origin)
                 return
-            st = backend.get_volume(app_id) or (1.0, False)
+            st = self._user_state(backend, app_id) or (1.0, False)
             target = (not st[1]) if muted is None else muted
             backend.set_mute(app_id, target)
             self._focus_muted.discard(app_id)
@@ -277,7 +352,7 @@ class AudioService(QObject):
             if not self._ensure_app(backend, app_id):
                 self.app_missing.emit(app_id, origin)
                 return
-            st = backend.get_volume(app_id)
+            st = self._user_state(backend, app_id)
             if st is None:
                 self.app_missing.emit(app_id, origin)
             else:
@@ -328,14 +403,7 @@ class AudioService(QObject):
                     continue
                 vol = max(0.0, min(1.0, float(v.get("volume", 1.0))))
                 muted = bool(v.get("muted", False))
-                # Si el ducking está bajando esta app, su volumen "real" es el de base
-                if app_id in self._engine.base:
-                    applied = max(0.0, min(1.0, vol * self._engine.multiplier))
-                    self._engine.base[app_id] = vol
-                    self._engine.applied[app_id] = applied
-                    backend.set_volume(app_id, applied)
-                else:
-                    backend.set_volume(app_id, vol)
+                self._set_user_volume(backend, app_id, vol)
                 backend.set_mute(app_id, muted)
                 self._focus_muted.discard(app_id)
                 self._update_cached(app_id, vol, muted)
@@ -378,7 +446,9 @@ class AudioService(QObject):
                 st = backend.get_volume(app_id)
                 if st is not None:
                     current[app_id] = st[0]
-            for app_id, vol in self._engine.compute(current).items():
+            changes = self._engine.compute(current)
+            self._remember()                        # antes de tocar nada
+            for app_id, vol in changes.items():
                 backend.set_volume(app_id, vol)
         state = (self._engine.ducking, round(mult, 2))
         if self._meters_wanted or state != getattr(self, "_last_duck_state", None):
@@ -395,6 +465,10 @@ class AudioService(QObject):
 
     def _restore_all(self, backend):
         try:
+            self._do_refresh(backend, emit=False)   # apps cerradas en los últimos segundos
+        except Exception:
+            pass
+        try:
             self._restore_ducking(backend)
         except Exception:
             pass
@@ -404,3 +478,4 @@ class AudioService(QObject):
             except Exception:
                 pass
         self._focus_muted.clear()
+        self._remember(force=True)

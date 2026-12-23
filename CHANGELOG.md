@@ -1,5 +1,14 @@
 # Changelog
 
+## 8.5.0
+- **Your volumes always come back.** Windows remembers each app's volume, so if the PC was shut down, or the app
+  closed, while ducking had your music lowered, it stayed low the next time (and kept getting lower). The same
+  happened with apps left muted by focus mode. Echoz now remembers what it changed and undoes it as soon as the app
+  is back. Changes you make yourself in the meantime are respected.
+- **Volume keys while ducking** now move *your* volume in normal steps (before, one press could jump about 15%), and
+  the bar and the mixer show your volume instead of the temporarily lowered one.
+- Games detected with a bare process name show their real name (e.g. "Counter-Strike 2" instead of "Cs2").
+
 ## 8.4.1
 - **Typing detection no longer flickers**: once Echoz notices you're typing, the volume bar stays hidden until you
   stop (about 2.5 seconds), whatever letters you press. Escape or going back to moving in your game ends it.
