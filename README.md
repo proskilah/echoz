@@ -82,6 +82,12 @@ is selected. Press your toggle key (Insert by default) and select an app first.
 **Does Echoz interact with my games?** Echoz never reads or modifies game memory. It only uses Windows' public audio
 and keyboard APIs — the same ones the Windows volume mixer and media keys rely on.
 
+## Where Echoz comes from
+
+Echoz began in February 2025 as **[Echoz Sound Mixer](https://github.com/proskilah/Echoz-SoundMixer)**, a small prototype
+published in its own repository (versions 1.0 to 2.0). This repository continues that project: since version 8 it's a full
+rewrite with a new interface and engine. All new versions come out here, and the old repository stays up as history.
+
 ## Development
 
 ```bash
