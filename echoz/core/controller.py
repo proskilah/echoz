@@ -122,16 +122,18 @@ class Controller(QObject):
         if app_id == SYSTEM_ID:
             return tr("app.system")
         a = self.apps.get(app_id)
-        if a:
+        if a and a.name.lower() != app_id:
             return a.name
         cfg = self.settings.app(app_id)
         if cfg and cfg.get("name") and cfg["name"] != app_id:
             return cfg["name"]
         hist = self.history.name(app_id)
-        if hist:
+        if hist and hist.lower() != app_id:
             return hist
         if app_id in KNOWN_NAMES:
             return KNOWN_NAMES[app_id]
+        if a or hist:
+            return a.name if a else hist
         if cfg:
             return cfg["name"]
         return app_id[:1].upper() + app_id[1:]

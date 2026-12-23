@@ -105,7 +105,9 @@ def main(argv=None) -> int:
     app.setWindowIcon(icons.logo_icon())
 
     fake = args.demo or os.environ.get("ECHOZ_FAKE") == "1"
-    audio = AudioService(make_backend_factory(fake))
+    from echoz.core.recovery import RecoveryStore
+    audio = AudioService(make_backend_factory(fake),
+                         RecoveryStore(None if fake else paths.data_dir() / "recovery.json"))
     hotkeys = create_hotkey_service()
     media = MediaService()
     controller = Controller(settings, audio, hotkeys, media)
