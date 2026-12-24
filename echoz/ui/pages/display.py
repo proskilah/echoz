@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QColorDialog, QHBoxLayout, QPushButton, QVBoxLayou
 from echoz.core import win32
 from echoz.i18n import tr
 from echoz.ui import icons, theme
-from echoz.ui.osd import OsdView
+from echoz.ui.osd import OsdView, osd_scale
 from echoz.ui.widgets import Card, PageHeader, Segmented, SettingRow, ToggleSwitch, ValueSlider, divider, label
 
 
@@ -28,7 +28,7 @@ class DisplayPage(QWidget):
         prev = Card(padding=(18, 22, 18, 22))
         sample_app = controller.selected or next(iter(controller.apps), None) or "spotify"
         self.preview = OsdView({"kind": "volume", "app": sample_app, "name": controller.app_name(sample_app),
-                                "volume": 0.45, "muted": False}, 1.3 if o["size"] == "large" else 1.0)
+                                "volume": 0.45, "muted": False}, osd_scale(o["size"]))
         row = QHBoxLayout()
         row.addStretch(1)
         row.addWidget(self.preview)
@@ -49,7 +49,7 @@ class DisplayPage(QWidget):
         pos = Segmented([("top", tr("osd.pos.top")), ("center", tr("osd.pos.center")), ("bottom", tr("osd.pos.bottom"))], o["position"])
         pos.changed.connect(lambda v: (controller.update("osd", "position", v), self._test()))
         card.lay.addWidget(SettingRow(tr("osd.position"), "", pos))
-        size = Segmented([("normal", tr("osd.size.normal")), ("large", tr("osd.size.large"))], o["size"])
+        size = Segmented([("small", tr("osd.size.small")), ("normal", tr("osd.size.normal")), ("large", tr("osd.size.large"))], o["size"])
         size.changed.connect(self._size)
         card.lay.addWidget(SettingRow(tr("osd.size"), "", size))
         card.lay.addWidget(divider())
@@ -133,7 +133,7 @@ class DisplayPage(QWidget):
 
     def _size(self, v):
         self.c.update("osd", "size", v)
-        self.preview.set_scale(1.3 if v == "large" else 1.0)
+        self.preview.set_scale(osd_scale(v))
         self._test()
 
     def _accent(self, col):

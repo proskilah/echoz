@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.5.1
+- **Smaller volume bar**: "Normal" is now 25% smaller, there's a new "Small" size, and "Large" is the old "Normal".
+- The bar shrinks on smaller screens and lower game resolutions, so it no longer looks huge in a stretched 4:3 game.
+
 ## 8.5.0
 - **Your volumes always come back.** Windows remembers each app's volume, so if the PC was shut down, or the app
   closed, while ducking had your music lowered, it stayed low the next time (and kept getting lower). The same

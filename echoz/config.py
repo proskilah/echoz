@@ -73,7 +73,7 @@ DEFAULTS: dict[str, Any] = {
     "osd": {
         "enabled": True,
         "position": "bottom",        # top | center | bottom
-        "size": "normal",            # normal | large
+        "size": "normal",            # small | normal | large
         "opacity": 0.96,
         "duration": 1.8,
         "show_track": True,          # avisar al cambiar de canción (también cuando cambia sola)
@@ -207,7 +207,7 @@ def sanitize(data: dict) -> dict:
     o = d["osd"]
     if o["position"] not in ("top", "center", "bottom"):
         o["position"] = "bottom"
-    if o["size"] not in ("normal", "large"):
+    if o["size"] not in ("small", "normal", "large"):
         o["size"] = "normal"
     o["opacity"] = _clamp(o["opacity"], 0.3, 1.0, 0.96)
     o["duration"] = _clamp(o["duration"], 0.6, 6.0, 1.8)

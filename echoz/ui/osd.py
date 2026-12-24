@@ -14,7 +14,18 @@ from echoz.i18n import tr
 from echoz.ui import icons, theme
 from echoz.ui.app_icons import provider
 
-BASE_W, BASE_H = 320, 68
+BASE_W, BASE_H = 320, 68          # medidas a escala 1
+SCALES = {"small": 0.6, "normal": 0.75, "large": 1.0}
+MIN_SCALE = 0.55                  # más pequeña ya no se lee
+REF_WIDTH = 1920                  # ancho de pantalla para el que están pensadas las escalas
+
+
+def osd_scale(size: str, screen_w: int = REF_WIDTH, screen_h: int = 1080) -> float:
+    """Escala de la barra. En pantallas (o resoluciones de juego) pequeñas se reduce, para
+    que ocupe siempre una parte parecida del ancho; en las grandes no crece."""
+    base = SCALES.get(size, SCALES["normal"])
+    width = min(screen_w, screen_h * 16 / 9)      # en ultrapanorámicas cuenta la altura
+    return max(MIN_SCALE, min(base, base * width / REF_WIDTH))
 
 
 def _cover_image(data: dict) -> QImage | None:
@@ -89,8 +100,9 @@ def paint_osd(p: QPainter, rect: QRectF, data: dict, scale: float = 1.0) -> None
     tx = icon_rect.right() + 12 * s
     right_w = 56 * s
     text_w = rect.right() - pad - tx - (right_w if kind in ("volume", "state", "playback", "mic") else 0)
-    title_f = theme.ui_font(10.5 * s, QFont.Weight.DemiBold)
-    small_f = theme.ui_font(8.8 * s)
+    fs = s ** 0.6 if s < 1 else s          # la letra encoge menos que la barra, para que se lea
+    title_f = theme.ui_font(10.5 * fs, QFont.Weight.DemiBold)
+    small_f = theme.ui_font(8.8 * fs)
     big_f = theme.ui_font(17 * s, QFont.Weight.Bold)
     cy = rect.center().y()
 
@@ -98,7 +110,8 @@ def paint_osd(p: QPainter, rect: QRectF, data: dict, scale: float = 1.0) -> None
         p.setFont(font)
         p.setPen(QColor(color))
         el = QFontMetrics(font).elidedText(text, Qt.TextElideMode.ElideRight, int(text_w))
-        p.drawText(QRectF(tx, y, text_w, h), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, el)
+        p.drawText(QRectF(tx, y, text_w, h), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+                   | Qt.TextFlag.TextDontClip, el)
 
     if kind == "volume":
         vol = data.get("volume")
@@ -138,7 +151,7 @@ def paint_osd(p: QPainter, rect: QRectF, data: dict, scale: float = 1.0) -> None
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(bgc)
         p.drawRoundedRect(pill, pill.height() / 2, pill.height() / 2)
-        p.setFont(theme.ui_font(8.5 * s, QFont.Weight.Bold))
+        p.setFont(theme.ui_font(8.5 * fs, QFont.Weight.Bold))
         p.setPen(col)
         p.drawText(pill, Qt.AlignmentFlag.AlignCenter, "ON" if on else "OFF")
     elif kind == "mic":
@@ -151,7 +164,7 @@ def paint_osd(p: QPainter, rect: QRectF, data: dict, scale: float = 1.0) -> None
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(bgc)
         p.drawRoundedRect(pill, pill.height() / 2, pill.height() / 2)
-        p.setFont(theme.ui_font(8.5 * s, QFont.Weight.Bold))
+        p.setFont(theme.ui_font(8.5 * fs, QFont.Weight.Bold))
         p.setPen(col)
         p.drawText(pill, Qt.AlignmentFlag.AlignCenter, "OFF" if muted else "ON")
     elif kind == "scene":
@@ -188,11 +201,11 @@ class OsdView(QWidget):
         super().__init__(parent)
         self.data = data
         self.scale = scale
-        self.setFixedSize(int(BASE_W * scale), int(BASE_H * scale))
+        self.setFixedSize(round(BASE_W * scale), round(BASE_H * scale))
 
     def set_scale(self, scale):
         self.scale = scale
-        self.setFixedSize(int(BASE_W * scale), int(BASE_H * scale))
+        self.setFixedSize(round(BASE_W * scale), round(BASE_H * scale))
         self.update()
 
     def paintEvent(self, _):
@@ -220,14 +233,9 @@ class OsdWindow(QWidget):
         self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
         self._anim.finished.connect(self._anim_done)
         self._fading_out = False
-
-    def _scale(self) -> float:
-        return 1.3 if self.settings["osd"]["size"] == "large" else 1.0
+        self._scale = SCALES["normal"]
 
     def _place(self):
-        s = self._scale()
-        w, h = int(BASE_W * s), int(BASE_H * s)
-        self.resize(w, h)
         screen = QGuiApplication.primaryScreen()
         if self.settings["osd"].get("screen", "active") == "active":
             name = win32.foreground_monitor_name()
@@ -236,6 +244,10 @@ class OsdWindow(QWidget):
         geo = screen.availableGeometry() if screen else None
         if geo is None:
             return
+        full = screen.geometry()
+        s = self._scale = osd_scale(self.settings["osd"]["size"], full.width(), full.height())
+        w, h = round(BASE_W * s), round(BASE_H * s)
+        self.resize(w, h)
         pos = self.settings["osd"]["position"]
         x = geo.x() + (geo.width() - w) // 2
         if pos == "top":
@@ -291,4 +303,4 @@ class OsdWindow(QWidget):
         if not self.data:
             return
         p = QPainter(self)
-        paint_osd(p, QRectF(0, 0, self.width(), self.height()), self.data, self._scale())
+        paint_osd(p, QRectF(0, 0, self.width(), self.height()), self.data, self._scale)
